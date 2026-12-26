@@ -16,7 +16,7 @@
   const RING_CIRC = 2 * Math.PI * 115; // 722.566
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v9.29.11.2026';
+  const APP_VERSION = 'v10.26.12.2026';
   const DEFAULT_REMINDER = '20:00';
   const RING_COLOR = '#FFFFFF';        // on the teal timer card
   const RING_DONE_COLOR = '#FFD27A';   // goal reached
