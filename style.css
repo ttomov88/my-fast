@@ -414,21 +414,13 @@ body { background: var(--hbg); transition: background 0.6s; }
 .ring-avatar .ra-fill { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
 .ring-avatar.done { border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
 .ring-avatar.done svg { width: 20px; height: 20px; transform: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-/* each fast as a strip of the day: shows when you ate, not only how long you fasted */
+/* each fast: date and hours */
 .history-list { list-style: none; margin: 0 0 22px; padding: 0; }
-.strip { display: grid; grid-template-columns: 66px minmax(0, 1fr) 70px; gap: 10px; align-items: center; padding: 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.strip-hours { font-size: 12px; color: var(--text-2); }
-.strip-hours div { display: flex; justify-content: space-between; }
-.strip-row { min-height: 48px; border-radius: 12px; cursor: pointer; font-size: 15px; font-weight: 500; }
-.strip-row:active { background: var(--surface-press); }
-.strip-row:focus-visible { outline: 2px solid var(--accent); }
-.strip-row b { text-align: right; }
-.strip-row.hit b { color: var(--accent); }
-.strip-bar { position: relative; height: 16px; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
-:root:not([data-theme="dark"]) .strip-bar { background: #E2E5EB; }
-.strip-bar i { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--text-3); }
-.strip-row.hit .strip-bar i { background: var(--accent); }
-.strip-bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); }
+.fast-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 4px; cursor: pointer; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fast-row + .fast-row { border-top: 1px solid var(--line); }
+.fast-row:active { background: var(--surface-press); }
+.fast-row:focus-visible { outline: 2px solid var(--accent); }
+.fast-row.hit b { color: var(--accent); }
 .chart-bar { transform-origin: bottom; animation: barUp 0.5s var(--spring) backwards; }
 @keyframes barUp { from { transform: scaleY(0); } }
 .row-btn:focus-visible, .tab:focus-visible, .btn:focus-visible, .pill-btn:focus-visible {

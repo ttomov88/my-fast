@@ -15,7 +15,7 @@
 
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v12.02.01.2027';
+  const APP_VERSION = 'v13.02.01.2027';
   const DEFAULT_REMINDER = '20:00';
 
   const I = window.MF_I18N;
@@ -1192,33 +1192,9 @@
   }
   const periodName = () => (currentChartMonth ? `${t('months')[currentChartMonth.getMonth()]} ${currentChartMonth.getFullYear()}` : t('last30'));
 
-  // Where the fast sits in the day, on a 24-hour strip. The strip starts at the hour (0, 6, 12 or 18)
-  // that cuts the fewest fasts in two.
-  function stripOrigin(items) {
-    let best = 12, fewest = Infinity;
-    [12, 18, 0, 6].forEach(o => {
-      const cut = items.filter(e => {
-        const s = new Date(e.startISO);
-        return (s.getHours() + s.getMinutes() / 60 - o + 24) % 24 + Math.min(24, durH(e)) > 24;
-      }).length;
-      if (cut < fewest) { fewest = cut; best = o; }
-    });
-    return best;
-  }
-  function stripHTML(entry, usual, origin) {
-    const s = new Date(entry.startISO);
-    const pos = (h) => ((h % 24) + 24) % 24 / 24 * 100;
-    const from = pos(s.getHours() + s.getMinutes() / 60 - origin), len = Math.min(100, durH(entry) / 24 * 100);
-    let out = `<i style="left:${from}%;width:${Math.min(len, 100 - from)}%"></i>`;
-    if (from + len > 100) out += `<i style="left:0;width:${from + len - 100}%"></i>`;
-    if (entry.targetHours !== usual) out += `<u style="left:${pos(s.getHours() + s.getMinutes() / 60 - origin + entry.targetHours)}%"></u>`;
-    return out;
-  }
-
   function renderHistory() {
     renderStats();
     const items = state.history.filter(e => inPeriod(new Date(e.startISO)));
-    const usual = usualGoal();
     if (items.length) {
       const avg = items.reduce((sum, e) => sum + durH(e), 0) / items.length;
       el.monthMeta.textContent = t('month_meta', { n: items.length, avg: formatHoursShort(avg) });
@@ -1228,9 +1204,6 @@
     el.listTitle.textContent = currentChartMonth ? t('months')[currentChartMonth.getMonth()] : t('fasts');
     el.historyEmptyTitle.textContent = currentChartMonth ? t('no_fasts_in', { month: periodName() }) : t('no_fasts_30');
     el.historyEmpty.classList.toggle('hidden', items.length > 0);
-    $('stripHours').classList.toggle('hidden', items.length === 0);
-    const origin = stripOrigin(items);
-    $('stripHours').querySelectorAll(':scope > div > span').forEach((n, i) => { n.textContent = (origin + i * 6) % 24; });
 
     el.historyList.innerHTML = '';
     items.forEach((entry) => {
@@ -1238,24 +1211,23 @@
       const hours = durH(entry);
       const hit = hours >= entry.targetHours;
       const li = document.createElement('li');
-      li.className = 'strip strip-row' + (hit ? ' hit' : '');
+      li.className = 'fast-row' + (hit ? ' hit' : '');
       li.dataset.id = entry.id;
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
       li.setAttribute('aria-label',
         t('row_aria', { date: formatRowDate(start), t: formatHoursShort(hours), goal: formatHoursShort(entry.targetHours), hit }));
-      li.innerHTML = `<span>${t('weekdays_short')[start.getDay()]} ${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}</span>` +
-        `<div class="strip-bar">${stripHTML(entry, usual, origin)}</div><b>${formatHoursShort(hours)}</b>`;
+      li.innerHTML = `<span>${t('weekdays_short')[start.getDay()]} ${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}</span><b>${formatHoursShort(hours)}</b>`;
       el.historyList.appendChild(li);
     });
   }
 
   el.historyList.addEventListener('click', (e) => {
-    const row = e.target.closest('.strip-row');
+    const row = e.target.closest('.fast-row');
     if (row) openFastEditModal(Number(row.dataset.id));
   });
   el.historyList.addEventListener('keydown', (e) => {
-    const row = e.target.closest('.strip-row');
+    const row = e.target.closest('.fast-row');
     if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFastEditModal(Number(row.dataset.id)); }
   });
 
