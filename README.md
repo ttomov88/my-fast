@@ -6,7 +6,7 @@ Live at https://ttomov88.github.io/my-fast/ (installed on Android via Chrome →
 
 ## Screens
 
-- **Home** is a 24-hour dial (midnight on top). The fast is an arc from its real start time to the goal; over 24 hours it starts a second lap. Drag the white dot to correct the start (or tap the start time for an exact edit). The screen colour shows the state: light while eating, deep teal while fasting, gold arc once the goal is met. The goal can be changed during a fast. Starting, ending and moving the start can be undone.
+- **Home** is a 24-hour dial (midnight on top). The fast is an arc from its real start time to the goal; over 24 hours it starts a second lap. Drag the white dot to correct the start (or tap the start time for an exact edit). The screen colour shows the state: neutral while eating, teal tint while fasting, gold arc once the goal is met; the light theme stays light and the dark one dark in every state. The goal can be changed during a fast. Starting, ending and moving the start can be undone.
 - **History** opens on the last 30 days; the arrows go to single months. Each fast is a strip showing where it sat in the day.
 - Every release: bump `APP_VERSION` in `app.js`, `CACHE_NAME` in `service-worker.js` and the `?v=` numbers.
 

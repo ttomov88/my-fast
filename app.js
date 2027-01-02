@@ -15,7 +15,7 @@
 
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v11.02.01.2027';
+  const APP_VERSION = 'v12.02.01.2027';
   const DEFAULT_REMINDER = '20:00';
 
   const I = window.MF_I18N;
@@ -347,12 +347,11 @@
 
   // Home takes the colour of the state; the phone's status bar follows it.
   function syncChrome() {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     const home = el.timerView.classList.contains('active') && el.loginScreen.classList.contains('hidden');
     const c = state.current;
     const phase = !home ? '' : !c ? 'eat' : Date.now() - new Date(c.startISO) >= c.targetHours * 3600000 ? 'goal' : 'fast';
     document.documentElement.setAttribute('data-phase', phase);
-    const colour = phase === 'eat' ? (dark ? '#12312F' : '#D5F0EA') : phase ? '#0B4A4D' : (dark ? '#000000' : '#F2F3F7');
+    const colour = getComputedStyle(document.documentElement).getPropertyValue('--hbg').trim();
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta && meta.getAttribute('content') !== colour) meta.setAttribute('content', colour);
   }

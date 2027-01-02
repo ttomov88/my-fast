@@ -1,8 +1,8 @@
 // My Fast service worker.
 // App code (page, app.js, style.css) is network-first so updates show up right away; icons, the
 // manifest and the Supabase library are cache-first. Bump CACHE_NAME when those change.
-const CACHE_NAME = 'my-fast-v11';
-const CORE = ['./', './index.html', './style.css?v=11', './i18n.js?v=11', './app.js?v=11', './supabase.js', './manifest.json'];
+const CACHE_NAME = 'my-fast-v12';
+const CORE = ['./', './index.html', './style.css?v=12', './i18n.js?v=12', './app.js?v=12', './supabase.js', './manifest.json'];
 const OPTIONAL = [
   './icons/icon-192-v4.png',
   './icons/icon-512-v4.png',

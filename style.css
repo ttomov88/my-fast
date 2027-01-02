@@ -20,12 +20,12 @@
   --surface-2: #EDEEF2;
   --surface-press: #E6E7EC;
   --text: #191C1F;
-  --text-2: #6F7480;
+  --text-2: #666B76;
   --text-3: #A3A7B0;
   --line: rgba(25, 28, 31, 0.07);
-  --accent: #0D9488;
+  --accent: #0A7D73;
   --accent-text: #FFFFFF;
-  --accent-soft: rgba(13, 148, 136, 0.12);
+  --accent-soft: rgba(10, 125, 115, 0.12);
   --red: #E5484D;
   --red-soft: rgba(229, 72, 77, 0.12);
   --amber: #E39B12;
@@ -113,10 +113,14 @@ main {
 .tab[aria-current="page"] svg { background: color-mix(in srgb, var(--hf) 13%, transparent); }
 
 /* ---------- Home: a 24-hour dial; the screen's colour tells the state (eating / fasting) ---------- */
-:root { --eat: #D5F0EA; --eat-ink: #10302F; --eat-sub: #45625F; --fast: #0B4A4D; --gold: #FFC35C; --spring: cubic-bezier(0.3, 1.35, 0.5, 1); --hf: var(--text); --hs: var(--text-2); --hbg: var(--bg); }
-:root[data-theme="dark"] { --eat: #12312F; --eat-ink: #E6F4F1; --eat-sub: #9DBAB6; }
-:root[data-phase="eat"] { --hbg: var(--eat); --hf: var(--eat-ink); --hs: var(--eat-sub); }
-:root[data-phase="fast"], :root[data-phase="goal"] { --hbg: var(--fast); --hf: #FFFFFF; --hs: #B4DCD8; }
+:root { --gold: #FFC35C; --spring: cubic-bezier(0.3, 1.35, 0.5, 1); }
+/* The theme decides light or dark; the state only tints within it. Eating has the same neutral
+   background as the other screens. --arc is the fast itself on the dial. */
+:root { --hf: var(--text); --hs: var(--text-2); --hbg: var(--bg); --arc: var(--accent); }
+:root[data-phase="fast"], :root[data-phase="goal"] { --hbg: #D5F0EA; --hf: #10302F; --hs: #45625F; }
+:root[data-phase="goal"] { --arc: var(--amber); }
+:root[data-theme="dark"][data-phase="fast"], :root[data-theme="dark"][data-phase="goal"] { --hbg: #0B3437; --hf: #FFFFFF; --hs: #A9CFCB; }
+:root[data-theme="dark"][data-phase="goal"] { --arc: var(--gold); }
 body { background: var(--hbg); transition: background 0.6s; }
 
 #timerView { min-height: calc(100vh - 110px); min-height: calc(100dvh - 96px - max(14px, env(safe-area-inset-top)) - env(safe-area-inset-bottom)); color: var(--hf); }
@@ -124,15 +128,14 @@ body { background: var(--hbg); transition: background 0.6s; }
 .dial svg { width: 100%; height: 100%; overflow: visible; }
 .d-base, .d-lap, .d-plan, .d-done { fill: none; stroke-width: 22; stroke-linecap: round; }
 .d-base { stroke: var(--hf); stroke-opacity: 0.1; }
-.d-lap { stroke: #FFFFFF; stroke-opacity: 0.45; }
+.d-lap { stroke: var(--arc); stroke-opacity: 0.45; }
 .d-plan { stroke: var(--hf); stroke-opacity: 0.24; }
-.d-done { stroke: #FFFFFF; transition: stroke 0.8s; }
-[data-phase="goal"] .d-done, [data-phase="goal"] .d-lap { stroke: var(--gold); }
+.d-done { stroke: var(--arc); transition: stroke 0.8s; }
 .d-now { fill: var(--hbg); stroke: var(--accent); stroke-width: 4; }
 .d-handle { cursor: grab; touch-action: none; outline: none; }
-.d-knob { fill: #FFFFFF; stroke: var(--fast); stroke-width: 4; transition: r 0.2s; }
+.d-knob { fill: #FFFFFF; stroke: var(--arc); stroke-width: 4; transition: r 0.2s; }
 .d-handle.drag .d-knob { r: 19px; }
-.d-handle:focus-visible .d-knob { stroke: var(--gold); }
+.d-handle:focus-visible .d-knob { stroke: var(--hf); }
 #dialTicks path { stroke: var(--hs); stroke-width: 2; stroke-linecap: round; }
 #dialTicks text { fill: var(--hs); font-size: 14px; font-weight: 600; text-anchor: middle; }
 .dial-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -156,17 +159,16 @@ body { background: var(--hbg); transition: background 0.6s; }
 .stepper button { width: 44px; height: 44px; border: none; border-radius: 50%; font-size: 23px; cursor: pointer; touch-action: manipulation; background: color-mix(in srgb, var(--hf) 13%, transparent); }
 
 .main-action-btn { height: 60px; flex-shrink: 0; border: none; border-radius: 20px; font-size: 18px; font-weight: 700; cursor: pointer; background: var(--accent); color: var(--accent-text); transition: transform 0.25s var(--spring), background 0.4s, color 0.4s; }
-[data-phase="eat"]:not([data-theme="dark"]) .main-action-btn { background: #0A7D73; }
-[data-phase="fast"] .main-action-btn { background: rgba(255, 255, 255, 0.15); color: #FFFFFF; }
+[data-phase="fast"] .main-action-btn { background: color-mix(in srgb, var(--hf) 13%, transparent); color: var(--hf); }
 [data-phase="goal"] .main-action-btn { background: var(--gold); color: #3B2600; }
-.seg button:focus-visible, .stepper button:focus-visible, .times button:focus-visible, .main-action-btn:focus-visible, .end-quick button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.seg button:focus-visible, .stepper button:focus-visible, .times button:focus-visible, .main-action-btn:focus-visible, .end-quick button:focus-visible { outline: 3px solid var(--arc); outline-offset: 2px; }
 
 /* short message with Undo, above the bottom menu */
 .snack { position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: 608px; margin: 0 auto; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 4px 8px 4px 18px; border-radius: 16px; background: #10302F; color: #FFFFFF; font-size: 15px; font-weight: 500; box-shadow: var(--shadow); opacity: 0; visibility: hidden; transform: translateY(24px); transition: opacity 0.25s, transform 0.35s var(--spring), visibility 0.35s; }
-:root[data-theme="dark"] .snack, :root[data-phase="fast"] .snack { background: #E6F4F1; color: #10302F; }
+:root[data-theme="dark"] .snack { background: #E6F4F1; color: #10302F; }
 .snack.show { opacity: 1; visibility: visible; transform: none; }
 .snack button { border: none; background: none; height: 44px; padding: 0 12px; font-size: 15px; font-weight: 700; color: var(--gold); cursor: pointer; }
-:root[data-theme="dark"] .snack button, :root[data-phase="fast"] .snack button { color: #0A6A62; }
+:root[data-theme="dark"] .snack button { color: #0A6A62; }
 
 .end-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 16px; }
 .end-quick button { height: 50px; border: none; border-radius: 14px; background: var(--surface); font-size: 15.5px; font-weight: 600; cursor: pointer; transition: background 0.25s, color 0.25s; }
@@ -291,7 +293,7 @@ body { background: var(--hbg); transition: background 0.6s; }
   position: relative; width: 51px; height: 31px; flex-shrink: 0; border: none; border-radius: 999px;
   background: var(--text-3); cursor: pointer; transition: background 0.2s; padding: 0;
 }
-.toggle-switch.on { background: var(--green); }
+.toggle-switch.on { background: var(--accent); }
 .toggle-knob {
   position: absolute; width: 27px; height: 27px; left: 2px; top: 2px; background: #fff; border-radius: 50%;
   transition: transform 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
