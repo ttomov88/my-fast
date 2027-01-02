@@ -15,13 +15,26 @@
 
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v13.02.01.2027';
+  const APP_VERSION = 'v14.02.01.2027';
   const DEFAULT_REMINDER = '20:00';
 
   const I = window.MF_I18N;
   const t = (k, p) => I.t(k, p);
+  // On a weak connection a reply can get lost and the phone would wait for it 20 seconds or more.
+  // Give up sooner (the login renewal is then retried by the library). Saves get longer, so that
+  // one which did arrive is not reported as failed.
+  function fetchWithLimit(url, opts) {
+    const o = Object.assign({}, opts), method = (o.method || 'GET').toUpperCase();
+    const ms = /\/auth\/v1\/token/.test(String(url)) ? 6000 : method === 'GET' ? 8000 : 15000;
+    const ctl = new AbortController();
+    if (o.signal) { if (o.signal.aborted) ctl.abort(); else o.signal.addEventListener('abort', () => ctl.abort(), { once: true }); }
+    const timer = setTimeout(() => ctl.abort(), ms);
+    o.signal = ctl.signal;
+    return fetch(url, o).finally(() => clearTimeout(timer));
+  }
   const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { storageKey: AUTH_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    global: { fetch: fetchWithLimit },
   }) : null;
 
   // ---------- State ----------
@@ -243,10 +256,11 @@
 
   // Every change is saved to the account straight away. If that fails (no internet), nothing
   // changes on screen and you're told, so the phone and the account never disagree.
-  let busy = false;
+  let busy = false, changes = 0;
   async function saveChange(fn, failTitle = t('cant_save')) {
     if (busy) return false;
     busy = true;
+    changes++;
     try {
       await fn();
       saveCache();
@@ -264,7 +278,7 @@
     if (e && e.code === '23505') return t('e_duplicate');
     if (/no_active_fast/.test(msg)) return t('e_already_ended');
     if (/not_member/.test(msg)) return t('e_not_member');
-    if (!navigator.onLine || /fetch|network/i.test(msg)) return t('e_offline');
+    if (!navigator.onLine || /fetch|network|abort|timeout/i.test(msg)) return t('e_offline');
     return t('e_generic');
   }
 
@@ -303,7 +317,10 @@
   }
 
   async function loadFromServer() {
+    const before = changes;
     const [p, history] = await Promise.all([fetchProfile(), fetchAllFasts()]);
+    // Something was changed on this phone while loading: what just arrived may be older. Ask again.
+    if (changes !== before || busy || goalPending !== null || dragging) { setTimeout(refresh, 2000); return; }
     state.current = p.current_start ? { startISO: new Date(p.current_start).toISOString(), targetHours: Number(p.current_target) } : null;
     state.lastTargetHours = Number(p.last_target) || 16;
     state.startReminder = p.start_reminder ? String(p.start_reminder).slice(0, 5) : null;
@@ -1180,7 +1197,7 @@
   }
 
   function formatRowDate(d) {
-    return `${t('weekdays_short')[d.getDay()]} ${d.getDate()} ${t('months_short')[d.getMonth()]}`;
+    return `${t('weekdays_short')[d.getDay()]} ${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
   }
 
   function inPeriod(d) {
@@ -1217,7 +1234,7 @@
       li.setAttribute('role', 'button');
       li.setAttribute('aria-label',
         t('row_aria', { date: formatRowDate(start), t: formatHoursShort(hours), goal: formatHoursShort(entry.targetHours), hit }));
-      li.innerHTML = `<span>${t('weekdays_short')[start.getDay()]} ${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}</span><b>${formatHoursShort(hours)}</b>`;
+      li.innerHTML = `<span>${formatRowDate(start)}</span><b>${formatHoursShort(hours)}</b>`;
       el.historyList.appendChild(li);
     });
   }
@@ -1824,23 +1841,38 @@
         if (event === 'SIGNED_OUT' && state.userId && !loggingOut) showLogin(t('login_again'));
       }, 0);
     });
-    let session = null;
-    try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
-    if (session) {
-      if ((await checkMember()) === false) {
+    connect();
+  }
+
+  // The screen is already showing what this phone remembers; this brings it up to date.
+  let connecting = false, retryTimer = null;
+  async function connect() {
+    if (connecting) return;
+    connecting = true;
+    clearTimeout(retryTimer);
+    try {
+      let session = null;
+      try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+      if (!session) {
+        let kept = false;
+        try { kept = !!localStorage.getItem(AUTH_KEY); } catch (e) {}
+        // Still logged in, the login just couldn't be renewed (no or weak internet): keep the screen, try again.
+        if (kept && state.userId) retryTimer = setTimeout(connect, 5000);
+        else showLogin(state.userId ? t('login_again') : '');
+        return;
+      }
+      const [member, loaded] = await Promise.all([checkMember(), startSession(session.user)]);
+      if (member === false) {
         try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
         state = emptyState();
         saveCache();
         renderAll();
         showLogin(t('no_access'));
-        return;
+      } else if (!loaded) {
+        if (state.history.length || state.current) retryTimer = setTimeout(connect, 5000);
+        else showLogin(t('load_failed_login'));
       }
-      if (!(await startSession(session.user)) && state.userId !== session.user.id) showLogin(t('load_failed_login'));
-    } else if (!state.userId) {
-      showLogin();
-    } else {
-      showLogin(t('login_again'));
-    }
+    } finally { connecting = false; }
   }
 
   // ---------- Language ----------
@@ -1872,7 +1904,19 @@
   startAccount();
 
   // ---------- Service worker ----------
+  // The app opens from the phone's own copy. A new version is downloaded meanwhile and shows up
+  // at once if you haven't touched anything yet, otherwise when you leave the app.
   if ('serviceWorker' in navigator) {
+    const hadWorker = !!navigator.serviceWorker.controller;
+    let touched = false, updated = false;
+    const reloadIfFree = () => { if (updated && !busy && goalPending === null && !dragging && !sheetStack.length && el.loginScreen.classList.contains('hidden')) { updated = false; location.reload(); } };
+    document.addEventListener('pointerdown', () => { touched = true; }, { capture: true, once: true });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadWorker) return;
+      updated = true;
+      if (!touched) reloadIfFree();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') setTimeout(reloadIfFree, 300); });
     navigator.serviceWorker.register('service-worker.js').catch(() => {});
   }
 })();

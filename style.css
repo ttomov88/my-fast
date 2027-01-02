@@ -41,15 +41,15 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #000000;
-  --surface: #1A1B20;
-  --sheet: #0E0F12;
-  --surface-2: #222328;
-  --surface-press: #2A2B31;
+  --bg: #0B3437;
+  --surface: #134447;
+  --sheet: #0E3C3F;
+  --surface-2: #1C5053;
+  --surface-press: #235C5F;
   --text: #FFFFFF;
-  --text-2: #8E929C;
-  --text-3: #5D616B;
-  --line: rgba(255, 255, 255, 0.07);
+  --text-2: #A9CFCB;
+  --text-3: #7FA9A6;
+  --line: rgba(255, 255, 255, 0.09);
   --accent: #2DD4BF;
   --accent-text: #04201D;
   --accent-soft: rgba(45, 212, 191, 0.16);
@@ -59,9 +59,9 @@
   --amber-soft: rgba(255, 178, 36, 0.16);
   --green: #3DD68C;
   --green-soft: rgba(61, 214, 140, 0.14);
-  --scrim: rgba(0, 0, 0, 0.62);
-  --shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
-  --bar-under: #4A4E58;
+  --scrim: rgba(2, 20, 21, 0.62);
+  --shadow: 0 8px 28px rgba(0, 20, 21, 0.45);
+  --bar-under: #5B8583;
   color-scheme: dark;
 }
 
@@ -114,12 +114,12 @@ main {
 
 /* ---------- Home: a 24-hour dial; the screen's colour tells the state (eating / fasting) ---------- */
 :root { --gold: #FFC35C; --spring: cubic-bezier(0.3, 1.35, 0.5, 1); }
-/* The theme decides light or dark; the state only tints within it. Eating has the same neutral
-   background as the other screens. --arc is the fast itself on the dial. */
+/* The theme decides light or dark; the state only tints within it. In the light theme eating has the
+   same neutral background as the other screens; the dark theme is deep green everywhere. --arc is the fast itself on the dial. */
 :root { --hf: var(--text); --hs: var(--text-2); --hbg: var(--bg); --arc: var(--accent); }
 :root[data-phase="fast"], :root[data-phase="goal"] { --hbg: #D5F0EA; --hf: #10302F; --hs: #45625F; }
 :root[data-phase="goal"] { --arc: var(--amber); }
-:root[data-theme="dark"][data-phase="fast"], :root[data-theme="dark"][data-phase="goal"] { --hbg: #0B3437; --hf: #FFFFFF; --hs: #A9CFCB; }
+:root[data-theme="dark"][data-phase="fast"], :root[data-theme="dark"][data-phase="goal"] { --hbg: var(--bg); --hf: var(--text); --hs: var(--text-2); }
 :root[data-theme="dark"][data-phase="goal"] { --arc: var(--gold); }
 body { background: var(--hbg); transition: background 0.6s; }
 

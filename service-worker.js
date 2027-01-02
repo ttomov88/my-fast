@@ -1,8 +1,8 @@
 // My Fast service worker.
-// App code (page, app.js, style.css) is network-first so updates show up right away; icons, the
-// manifest and the Supabase library are cache-first. Bump CACHE_NAME when those change.
-const CACHE_NAME = 'my-fast-v13';
-const CORE = ['./', './index.html', './style.css?v=13', './i18n.js?v=13', './app.js?v=13', './supabase.js', './manifest.json'];
+// Everything opens from this phone's copy, so a weak connection never delays the app. Each release
+// has its own complete copy: bump CACHE_NAME and the ?v= numbers, or phones keep the old version.
+const CACHE_NAME = 'my-fast-v14';
+const CORE = ['./', './index.html', './style.css?v=14', './i18n.js?v=14', './app.js?v=14', './supabase.js', './manifest.json'];
 const OPTIONAL = [
   './icons/icon-192-v4.png',
   './icons/icon-512-v4.png',
@@ -44,36 +44,15 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;   // account data always comes fresh from Supabase
-  const isPage = event.request.mode === 'navigate' || event.request.destination === 'document';
-  const isAppCode = isPage || /\/(app\.js|i18n\.js|style\.css)$/.test(url.pathname);
-
-  if (isAppCode) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-cache' })
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request).then((r) => r || (isPage ? caches.match('./index.html') : Response.error())))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response && response.status === 200) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      });
-    })
-  );
+  const isPage = event.request.mode === 'navigate';
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(isPage ? './index.html' : event.request);
+    if (cached) return cached;
+    const response = await fetch(event.request);
+    if (!isPage && response && response.status === 200) cache.put(event.request, response.clone());
+    return response;
+  })());
 });
 
 // Goal reached / time to start, sent by the server even when the app is closed.
