@@ -15,7 +15,7 @@
 
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v14.02.01.2027';
+  const APP_VERSION = 'v15.02.01.2027';
   const DEFAULT_REMINDER = '20:00';
 
   const I = window.MF_I18N;

@@ -114,12 +114,10 @@ main {
 
 /* ---------- Home: a 24-hour dial; the screen's colour tells the state (eating / fasting) ---------- */
 :root { --gold: #FFC35C; --spring: cubic-bezier(0.3, 1.35, 0.5, 1); }
-/* The theme decides light or dark; the state only tints within it. In the light theme eating has the
-   same neutral background as the other screens; the dark theme is deep green everywhere. --arc is the fast itself on the dial. */
+/* Home has the same background as the other screens, in both themes. The state shows in --arc,
+   the fast itself on the dial. */
 :root { --hf: var(--text); --hs: var(--text-2); --hbg: var(--bg); --arc: var(--accent); }
-:root[data-phase="fast"], :root[data-phase="goal"] { --hbg: #D5F0EA; --hf: #10302F; --hs: #45625F; }
 :root[data-phase="goal"] { --arc: var(--amber); }
-:root[data-theme="dark"][data-phase="fast"], :root[data-theme="dark"][data-phase="goal"] { --hbg: var(--bg); --hf: var(--text); --hs: var(--text-2); }
 :root[data-theme="dark"][data-phase="goal"] { --arc: var(--gold); }
 body { background: var(--hbg); transition: background 0.6s; }
 

@@ -1,8 +1,8 @@
 // My Fast service worker.
 // Everything opens from this phone's copy, so a weak connection never delays the app. Each release
 // has its own complete copy: bump CACHE_NAME and the ?v= numbers, or phones keep the old version.
-const CACHE_NAME = 'my-fast-v14';
-const CORE = ['./', './index.html', './style.css?v=14', './i18n.js?v=14', './app.js?v=14', './supabase.js', './manifest.json'];
+const CACHE_NAME = 'my-fast-v15';
+const CORE = ['./', './index.html', './style.css?v=15', './i18n.js?v=15', './app.js?v=15', './supabase.js', './manifest.json'];
 const OPTIONAL = [
   './icons/icon-192-v4.png',
   './icons/icon-512-v4.png',
