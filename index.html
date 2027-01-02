@@ -9,13 +9,13 @@
 
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192-v3.png">
-<link rel="apple-touch-icon" href="icons/icon-192-v3.png">
+<link rel="icon" href="icons/icon-192-v4.png">
+<link rel="apple-touch-icon" href="icons/icon-192-v4.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="My Fast">
 
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -23,60 +23,58 @@
   <main>
     <!-- HOME -->
     <section id="timerView" class="view active">
-      <h1 class="page-title">My Fast</h1>
-
-      <div class="hero">
-        <div class="ring-wrap">
-          <svg class="ring" viewBox="0 0 260 260">
-            <circle class="ring-track" cx="130" cy="130" r="115"></circle>
-            <circle id="ringProgress" class="ring-progress" cx="130" cy="130" r="115"></circle>
-          </svg>
-          <div class="ring-center">
-            <span id="statusLabel" class="status-label" data-i18n="not_fasting">Not fasting</span>
-            <span id="elapsedTime" class="elapsed-time">00:00:00</span>
-            <span id="subLabel" class="sub-label">Tap start to begin</span>
-          </div>
+      <div class="dial">
+        <svg id="dialSvg" viewBox="0 0 300 300">
+          <circle class="d-base" cx="150" cy="150" r="118"></circle>
+          <g id="dialTicks" aria-hidden="true"></g>
+          <circle id="dialLap" class="d-lap" cx="150" cy="150" r="118"></circle>
+          <path id="dialPlan" class="d-plan"></path>
+          <path id="dialDone" class="d-done"></path>
+          <circle id="dialNow" class="d-now" r="7"></circle>
+          <g id="dialHandle" class="d-handle" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="24" aria-label="Start" data-i18n-aria="drag_start">
+            <circle r="28" fill="transparent"></circle><circle class="d-knob" r="15"></circle>
+          </g>
+        </svg>
+        <div class="dial-mid">
+          <span id="statusLabel" class="dial-sub"></span>
+          <b id="elapsedTime"></b>
+          <span id="subLabel" class="dial-sub"></span>
         </div>
-        <div class="hero-pills">
-          <span id="finishTime" class="hero-pill hidden"></span>
-          <button id="editStartBtn" class="hero-pill hero-pill-btn hidden" data-i18n="edit_start">Edit start</button>
+      </div>
+
+      <div class="times">
+        <button id="editStartBtn"><span id="startLabel"></span><b id="startTime"></b></button>
+        <div><span id="goalLabel"></span><b id="goalTime"></b></div>
+      </div>
+
+      <div id="targetPicker" class="seg" role="group" aria-label="Goal" data-i18n-aria="goal">
+        <i></i>
+        <button class="preset" data-hours="16"></button>
+        <button class="preset" data-hours="18"></button>
+        <button class="preset" data-hours="20"></button>
+        <button class="preset" data-hours="24"></button>
+        <button class="preset" data-hours="custom" data-i18n="custom">Custom</button>
+      </div>
+      <div class="goal-hint">
+        <span id="goalHint"></span>
+        <div id="customTargetWrap" class="stepper hidden">
+          <button id="goalMinus" aria-label="Less" data-i18n-aria="less">−</button>
+          <b id="customTargetValue" aria-live="polite"></b>
+          <button id="goalPlus" aria-label="More" data-i18n-aria="more">+</button>
         </div>
       </div>
 
-      <div class="group-title" data-i18n="goal">Goal</div>
-      <div id="targetPicker" class="chip-row target-picker">
-        <button class="chip preset" data-hours="16">16:8</button>
-        <button class="chip preset" data-hours="18">18:6</button>
-        <button class="chip preset" data-hours="20">20:4</button>
-        <button class="chip preset" data-hours="24">OMAD</button>
-        <button class="chip preset" data-hours="custom" data-i18n="custom">Custom</button>
-      </div>
-      <div id="customTargetWrap" class="custom-target-wrap hidden">
-        <input type="number" id="customTargetInput" min="1" max="72" step="0.5" value="16" inputmode="decimal">
-        <span data-i18n="hours">hours</span>
-      </div>
-
-      <button id="mainActionBtn" class="btn btn-primary main-action-btn">Start Fast</button>
+      <button id="mainActionBtn" class="main-action-btn">Start Fast</button>
     </section>
 
     <!-- HISTORY -->
     <section id="historyView" class="view">
       <h1 class="page-title" data-i18n="history">History</h1>
 
-      <div class="group-title" data-i18n="all_time">All time</div>
       <div class="stats-row">
-        <div class="stat-box">
-          <span id="statAvg" class="stat-value">0h</span>
-          <span class="stat-label" data-i18n="average">Average</span>
-        </div>
-        <div class="stat-box">
-          <span id="statCount" class="stat-value">0</span>
-          <span class="stat-label" data-i18n="fasts">Fasts</span>
-        </div>
-        <div class="stat-box">
-          <span id="statLongest" class="stat-value">0h</span>
-          <span class="stat-label" data-i18n="longest">Longest</span>
-        </div>
+        <div><span id="statAvg" class="stat-value">0h</span><span class="stat-label" data-i18n="average">Average</span></div>
+        <div><span id="statCount" class="stat-value">0</span><span class="stat-label" data-i18n="fasts">Fasts</span></div>
+        <div><span id="statLongest" class="stat-value">0h</span><span class="stat-label" data-i18n="longest">Longest</span></div>
       </div>
 
       <div class="chart-card">
@@ -112,7 +110,8 @@
         <span id="listTitle">Fasts</span>
         <button id="addFastBtn" class="pill-btn" data-i18n="add">+ Add</button>
       </div>
-      <ul id="historyList" class="group history-list"></ul>
+      <div id="stripHours" class="strip strip-hours" aria-hidden="true"><span></span><div><span>12</span><span>18</span><span>0</span><span>6</span><span>12</span></div><span></span></div>
+      <ul id="historyList" class="history-list"></ul>
       <div id="historyEmpty" class="empty-state hidden">
         <div class="empty-title" id="historyEmptyTitle">No fasts this month</div>
         <div class="empty-copy" data-i18n="use_arrows">Use the arrows to see other months.</div>
@@ -240,13 +239,15 @@
   </nav>
 </div>
 
+<div id="snack" class="snack" role="status"><span id="snackText"></span><button id="snackUndo" data-i18n="undo">Undo</button></div>
+
 <input type="file" id="importFile" accept="application/json,.json,text/plain,.txt" class="hidden">
 
 <!-- LOGIN -->
 <div id="loginScreen" class="login-screen hidden">
   <button type="button" id="loginLang" class="lang-switch" aria-label="Language / Език">EN</button>
   <form id="loginForm" class="login-card" novalidate>
-    <img src="icons/icon-192-v3.png" alt="" class="login-logo">
+    <img src="icons/icon-192-v4.png" alt="" class="login-logo">
     <h1 class="login-title">My Fast</h1>
     <p class="login-sub" data-i18n="login_sub">Your fasting timer. Log in to see your fasts.</p>
     <div class="field">
@@ -307,13 +308,20 @@
   <div class="modal-card">
     <div class="sheet-grab"></div>
     <h3 data-i18n="end_fast_title">End fast</h3>
+    <p id="endTotal" class="dialog-message" aria-live="polite"></p>
+    <div id="endQuick" class="end-quick">
+      <button data-min="0" data-i18n="now">Now</button>
+      <button data-min="15" data-i18n="ago15">15 min ago</button>
+      <button data-min="30" data-i18n="ago30">30 min ago</button>
+      <button data-min="60" data-i18n="ago60">1 hour ago</button>
+    </div>
     <div class="field">
-      <label data-i18n="finished_at">Finished at</label>
+      <label data-i18n="exact_time">Exact time</label>
       <div class="dt-field" id="endFastInput"><button type="button" class="dt-btn dt-date"></button><button type="button" class="dt-btn dt-time"></button></div>
     </div>
     <div class="modal-actions">
       <button id="endFastCancelBtn" class="btn btn-secondary" data-i18n="cancel">Cancel</button>
-      <button id="endFastConfirmBtn" class="btn btn-danger" data-i18n="end_btn">End Fast</button>
+      <button id="endFastConfirmBtn" class="btn btn-primary" data-i18n="save_fast">Save fast</button>
     </div>
   </div>
 </div>
@@ -389,7 +397,7 @@
 </div>
 
 <script src="supabase.js"></script>
-<script src="i18n.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="i18n.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

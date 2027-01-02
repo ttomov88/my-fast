@@ -13,13 +13,10 @@
   const THEME_KEY = 'myfast_theme';
   const OLD_KEY = 'fasttrack_state_v1';     // data from the phone-only version, moved on first login
 
-  const RING_CIRC = 2 * Math.PI * 115; // 722.566
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v10.26.12.2026';
+  const APP_VERSION = 'v11.02.01.2027';
   const DEFAULT_REMINDER = '20:00';
-  const RING_COLOR = '#FFFFFF';        // on the teal timer card
-  const RING_DONE_COLOR = '#FFD27A';   // goal reached
 
   const I = window.MF_I18N;
   const t = (k, p) => I.t(k, p);
@@ -61,9 +58,11 @@
   const el = {
     timerView: $('timerView'), historyView: $('historyView'), settingsView: $('settingsView'),
     tabs: document.querySelectorAll('.tab'),
-    ringProgress: $('ringProgress'), statusLabel: $('statusLabel'), elapsedTime: $('elapsedTime'),
-    subLabel: $('subLabel'), finishTime: $('finishTime'),
-    targetPicker: $('targetPicker'), customTargetWrap: $('customTargetWrap'), customTargetInput: $('customTargetInput'),
+    statusLabel: $('statusLabel'), elapsedTime: $('elapsedTime'), subLabel: $('subLabel'),
+    startLabel: $('startLabel'), startTime: $('startTime'), goalLabel: $('goalLabel'), goalTime: $('goalTime'), goalHint: $('goalHint'),
+    dialSvg: $('dialSvg'), dialLap: $('dialLap'), dialPlan: $('dialPlan'), dialDone: $('dialDone'), dialNow: $('dialNow'), dialHandle: $('dialHandle'),
+    targetPicker: $('targetPicker'), customTargetWrap: $('customTargetWrap'), customTargetValue: $('customTargetValue'),
+    endQuick: $('endQuick'), endTotal: $('endTotal'),
     mainActionBtn: $('mainActionBtn'), editStartBtn: $('editStartBtn'),
     editModal: $('editModal'), editStartInput: $('editStartInput'), editCancelBtn: $('editCancelBtn'), editSaveBtn: $('editSaveBtn'),
     endFastModal: $('endFastModal'), endFastInput: $('endFastInput'), endFastCancelBtn: $('endFastCancelBtn'), endFastConfirmBtn: $('endFastConfirmBtn'),
@@ -97,11 +96,11 @@
     dialogOkBtn: $('dialogOkBtn'), dialogCancelBtn: $('dialogCancelBtn'),
   };
 
-  el.ringProgress.style.strokeDasharray = RING_CIRC;
-
   let tickInterval = null;
   let selectedTargetHours = state.lastTargetHours || 16;
-  let currentChartMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let currentChartMonth = null;   // null = the last 30 days
+  const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function buzz(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
   let editingFastId = null; // null = adding a new fast; number = editing that fast
 
   // ---------- Sheets and the phone's back button ----------
@@ -119,12 +118,16 @@
     }, 350);
   }
   function openSheet(m) {
-    m.classList.remove('hidden');
+    clearTimeout(m._closing);
+    m.classList.remove('hidden', 'closing');
+    m.querySelector('.modal-card').style.transform = '';
     if (!sheetStack.includes(m)) sheetStack.push(m);
     arm();
   }
   function closeSheet(m) {
-    m.classList.add('hidden');
+    m.classList.add('closing');
+    clearTimeout(m._closing);
+    m._closing = setTimeout(() => { m.classList.add('hidden'); m.classList.remove('closing'); }, 210);
     const i = sheetStack.indexOf(m);
     if (i >= 0) sheetStack.splice(i, 1);
     maybeDisarm();
@@ -148,6 +151,39 @@
     if (m === el.dialogModal) closeDialog(false);
     else closeSheet(m);
   }));
+
+  // Pull a sheet down by its handle or title to close it.
+  document.querySelectorAll('.modal').forEach(m => {
+    const card = m.querySelector('.modal-card');
+    let y0 = null;
+    const end = (e, cancelled) => {
+      if (y0 === null) return;
+      const d = e.clientY - y0;
+      y0 = null;
+      card.style.transition = '';
+      if (!cancelled && d > 80) {
+        if (m === el.dialogModal) closeDialog(false); else closeSheet(m);
+      } else card.style.transform = '';
+    };
+    card.querySelectorAll('.sheet-grab, h3').forEach(h => {
+      h.addEventListener('pointerdown', (e) => { y0 = e.clientY; card.style.transition = 'none'; try { h.setPointerCapture(e.pointerId); } catch (err) {} });
+      h.addEventListener('pointermove', (e) => { if (y0 !== null) card.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
+      h.addEventListener('pointerup', (e) => end(e, false));
+      h.addEventListener('pointercancel', (e) => end(e, true));
+    });
+  });
+
+  // ---------- Short message with Undo ----------
+  let snackTimer = null, snackUndo = null;
+  function snack(text, undo) {
+    $('snackText').textContent = text;
+    snackUndo = undo;
+    $('snack').classList.add('show');
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(hideSnack, 6000);
+  }
+  function hideSnack() { snackUndo = null; $('snack').classList.remove('show'); }
+  $('snackUndo').addEventListener('click', () => { const f = snackUndo; hideSnack(); if (f) f(); });
 
   // ---------- Generic styled dialog (replaces confirm()/alert()) ----------
   let dialogResolve = null;
@@ -279,13 +315,13 @@
 
   let refreshing = false;
   async function refresh() {
-    if (refreshing || busy || !state.userId) return;
+    if (refreshing || busy || goalPending || dragging || !state.userId) return;
     refreshing = true;
     try { await loadFromServer(); } catch (e) {} finally { refreshing = false; }
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refresh();
+    if (document.visibilityState === 'visible') { tick(); refresh(); } else commitGoal();
   });
 
   function updateProfile(fields) {
@@ -303,11 +339,22 @@
   function applyTheme() {
     const resolved = resolveTheme();
     document.documentElement.setAttribute('data-theme', resolved);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#000000' : '#F2F3F7');
+    syncChrome();
     el.themeToggle.querySelectorAll('.theme-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.theme === theme);
     });
+  }
+
+  // Home takes the colour of the state; the phone's status bar follows it.
+  function syncChrome() {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const home = el.timerView.classList.contains('active') && el.loginScreen.classList.contains('hidden');
+    const c = state.current;
+    const phase = !home ? '' : !c ? 'eat' : Date.now() - new Date(c.startISO) >= c.targetHours * 3600000 ? 'goal' : 'fast';
+    document.documentElement.setAttribute('data-phase', phase);
+    const colour = phase === 'eat' ? (dark ? '#12312F' : '#D5F0EA') : phase ? '#0B4A4D' : (dark ? '#000000' : '#F2F3F7');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && meta.getAttribute('content') !== colour) meta.setAttribute('content', colour);
   }
 
   el.themeToggle.addEventListener('click', (e) => {
@@ -333,7 +380,8 @@
       else t.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
-    if (id === 'timerView') maybeDisarm(); else arm();
+    syncChrome();
+    if (id === 'timerView') { tick(); maybeDisarm(); } else arm();
     if (id === 'historyView') {
       renderHistory();
       renderChart();
@@ -346,50 +394,109 @@
 
   el.tabs.forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
 
-  // ---------- Preset picker (main timer view) ----------
-  function setPresetUI(hours) {
-    const isCustom = !PRESET_HOURS.includes(hours);
-    document.querySelectorAll('.preset').forEach(btn => {
-      const val = btn.dataset.hours;
-      if (val === 'custom') {
-        btn.classList.toggle('active', isCustom);
-      } else {
-        btn.classList.toggle('active', Number(val) === hours && !isCustom);
-      }
+  // ---------- Goal (can be changed during a fast too) ----------
+  const GOAL_MIN = 1, GOAL_MAX = 72;
+  let customOpen = !PRESET_HOURS.includes(selectedTargetHours);
+  const goalNow = () => (state.current ? state.current.targetHours : selectedTargetHours);
+
+  function setPresetUI() {
+    const hours = goalNow();
+    if (!PRESET_HOURS.includes(hours)) customOpen = true;
+    const idx = customOpen ? 4 : PRESET_HOURS.indexOf(hours);
+    el.targetPicker.querySelector('i').style.transform = `translateX(${idx * 100}%)`;
+    el.targetPicker.querySelectorAll('.preset').forEach((btn, i) => {
+      if (i < 4) btn.textContent = `${PRESET_HOURS[i]}${t('h')}`;
+      btn.classList.toggle('active', i === idx);
+      btn.setAttribute('aria-pressed', String(i === idx));
     });
-    el.customTargetWrap.classList.toggle('hidden', !isCustom);
-    if (isCustom) {
-      el.customTargetInput.value = hours;
-    }
+    el.customTargetWrap.classList.toggle('hidden', !customOpen);
+    el.goalHint.classList.toggle('hidden', customOpen);
+    el.customTargetValue.textContent = formatHoursShort(hours);
+    el.goalHint.textContent = hours >= 24 ? t('omad') : t('split', { f: formatHoursShort(hours), e: formatHoursShort(24 - hours) });
+    animateGoal(hours);
+  }
+
+  // The arc grows or shrinks to the new goal.
+  let shownGoal = selectedTargetHours, goalAnim = 0;
+  function animateGoal(to) {
+    cancelAnimationFrame(goalAnim);
+    if (shownGoal === to) return;
+    if (reducedMotion() || document.hidden) { shownGoal = to; tick(); return; }
+    const from = shownGoal, t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / 450));
+      shownGoal = k < 1 ? from + (to - from) * (1 - (1 - k) ** 3) : to;
+      tick();
+      if (k < 1) goalAnim = requestAnimationFrame(step);
+    };
+    goalAnim = requestAnimationFrame(step);
   }
 
   // The chosen goal is remembered in the account (used by the "start a fast" reminder text).
   let targetSaveTimer = null;
+  let goalTimer = null, goalPending = null;   // goalPending: the running fast's goal before unsaved changes
   function chooseTarget(hours) {
+    hours = Math.max(GOAL_MIN, Math.min(GOAL_MAX, hours));
+    if (hours === goalNow()) { setPresetUI(); return; }
+    buzz(6);
+    if (state.current) {
+      if (goalPending === null) goalPending = state.current.targetHours;
+      state.current.targetHours = hours;
+      clearTimeout(goalTimer);
+      goalTimer = setTimeout(commitGoal, 800);
+      render();
+      return;
+    }
     selectedTargetHours = hours;
     state.lastTargetHours = hours;
     saveCache();
-    setPresetUI(hours);
+    setPresetUI();
+    tick();
     clearTimeout(targetSaveTimer);
     targetSaveTimer = setTimeout(() => {
-      if (state.userId && hours <= 720) updateProfile({ last_target: hours }).then(() => {}, () => {});
+      if (state.userId) updateProfile({ last_target: hours }).then(() => {}, () => {});
     }, 800);
+  }
+
+  const passedMark = (startISO, hours) => (new Date(startISO).getTime() + hours * 3600000 <= Date.now() ? startISO : null);
+
+  async function commitGoal() {
+    clearTimeout(goalTimer);
+    if (goalPending === null || !state.current) { goalPending = null; return true; }
+    if (busy) { goalTimer = setTimeout(commitGoal, 300); return false; }
+    const before = goalPending, hours = state.current.targetHours, startISO = state.current.startISO;
+    goalPending = null;
+    const ok = await saveChange(async () => {
+      // If the new goal is already behind you, no "goal reached" alert is sent.
+      must(await updateProfile({ current_target: hours, last_target: hours, goal_notified_for: passedMark(startISO, hours) }));
+      state.lastTargetHours = selectedTargetHours = hours;
+    });
+    if (!ok && state.current && goalPending === null) { state.current.targetHours = before; render(); }
+    return ok;
   }
 
   el.targetPicker.addEventListener('click', (e) => {
     const btn = e.target.closest('.preset');
-    if (!btn || state.current) return; // locked while fasting
-    if (btn.dataset.hours === 'custom') {
-      chooseTarget(Number(el.customTargetInput.value) || 16);
-      el.customTargetWrap.classList.remove('hidden');
-    } else {
-      chooseTarget(Number(btn.dataset.hours));
-    }
+    if (!btn) return;
+    if (btn.dataset.hours === 'custom') { customOpen = true; buzz(6); setPresetUI(); }
+    else { customOpen = false; chooseTarget(Number(btn.dataset.hours)); }
   });
 
-  el.customTargetInput.addEventListener('input', () => {
-    const v = Number(el.customTargetInput.value);
-    if (v > 0 && v <= 72) chooseTarget(v);
+  // − and + move by half an hour; holding keeps going.
+  [['goalMinus', -0.5], ['goalPlus', 0.5]].forEach(([id, d]) => {
+    const b = $(id);
+    let timer = null;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    b.addEventListener('pointerdown', () => {
+      let wait = 420;
+      const again = () => { b._held = true; chooseTarget(goalNow() + d); wait = 90; timer = setTimeout(again, wait); };
+      b._held = false;
+      stop();
+      timer = setTimeout(again, wait);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, stop));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('click', () => { if (!b._held) chooseTarget(goalNow() + d); b._held = false; });
   });
 
   // ---------- Main action ----------
@@ -401,17 +508,44 @@
     }
   });
 
+  // "Now" or a few minutes ago with one tap; the exact time stays available below.
+  let endQuickMin = 0;
+  function renderEndSheet() {
+    if (!state.current) return;
+    const start = new Date(state.current.startISO).getTime();
+    el.endQuick.querySelectorAll('button').forEach(b => {
+      const m = Number(b.dataset.min);
+      b.classList.toggle('active', m === endQuickMin);
+      b.setAttribute('aria-pressed', String(m === endQuickMin));
+      b.disabled = Date.now() - m * 60000 <= start;
+    });
+    const end = endQuickMin === 0 ? Date.now() : getDT(el.endFastInput).getTime();
+    el.endTotal.textContent = end <= start ? t('finish_after_start') : end > Date.now() ? t('finish_future')
+      : t('end_total', { t: formatHoursShort((end - start) / 3600000) });
+  }
   function openEndFastModal() {
+    commitGoal();
+    endQuickMin = 0;
     setDT(el.endFastInput, new Date());
+    renderEndSheet();
     openSheet(el.endFastModal);
   }
+  el.endQuick.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    endQuickMin = Number(b.dataset.min);
+    setDT(el.endFastInput, new Date(Date.now() - endQuickMin * 60000));
+    buzz(6);
+    renderEndSheet();
+  });
+  el.endFastInput.addEventListener('dtpick', () => { endQuickMin = null; renderEndSheet(); });
 
   el.endFastCancelBtn.addEventListener('click', () => {
     closeSheet(el.endFastModal);
   });
 
   el.endFastConfirmBtn.addEventListener('click', async () => {
-    const endDate = getDT(el.endFastInput);
+    const endDate = endQuickMin === 0 ? new Date() : getDT(el.endFastInput);
     if (!state.current) {
       closeSheet(el.endFastModal);
       return;
@@ -440,24 +574,47 @@
   async function startFast() {
     const startISO = new Date().toISOString();
     const targetHours = selectedTargetHours;
+    buzz(10);
     const ok = await saveChange(async () => {
       must(await updateProfile({ current_start: startISO, current_target: targetHours, last_target: targetHours, goal_notified_for: null }));
       state.current = { startISO, targetHours };
       state.lastTargetHours = targetHours;
     }, t('cant_start'));
-    if (ok) render();
+    if (!ok) return;
+    render();
+    snack(t('s_started'), async () => {
+      const undone = await saveChange(async () => {
+        must(await updateProfile({ current_start: null, current_target: null, goal_notified_for: null }));
+        state.current = null;
+      });
+      if (undone) renderAll();
+    });
   }
 
   async function endFast(endDate) {
     if (!state.current) return;
+    if (!(await commitGoal()) || !state.current) return;
+    const before = state.current;
+    let entry = null;
     const ok = await saveChange(async () => {
-      const row = must(await sb.rpc('fast_end', { p_end: endDate.toISOString() }));
-      state.history.unshift(rowToEntry(row));
+      entry = rowToEntry(must(await sb.rpc('fast_end', { p_end: endDate.toISOString() })));
+      state.history = state.history.filter(x => x.id !== entry.id);
+      state.history.unshift(entry);
       sortHistory();
       state.current = null;
+      selectedTargetHours = state.lastTargetHours;
     }, t('cant_end'));
-    if (ok) renderAll();
-    else refresh();
+    if (!ok) { refresh(); return; }
+    renderAll();
+    snack(t('s_saved', { t: formatHoursShort(durH(entry)) }), async () => {
+      const undone = await saveChange(async () => {
+        must(await updateProfile({ current_start: before.startISO, current_target: before.targetHours, goal_notified_for: passedMark(before.startISO, before.targetHours) }));
+        state.current = before;
+        must(await sb.from('fasts').delete().eq('id', entry.id));
+        state.history = state.history.filter(x => x.id !== entry.id);
+      });
+      if (undone) renderAll(); else refresh();
+    });
   }
 
   // ---------- Notifications (sent by the server, so they arrive even with the app closed) ----------
@@ -641,18 +798,25 @@
         return;
       }
       closeSheet(el.editModal);
-      const startISO = newDate.toISOString();
-      const goalPassed = newDate.getTime() + state.current.targetHours * 3600000 <= now;
-      const ok = await saveChange(async () => {
-        // If the new start means the goal is already behind you, no "goal reached" alert is sent.
-        must(await updateProfile({ current_start: startISO, goal_notified_for: goalPassed ? startISO : null }));
-        state.current.startISO = startISO;
-      });
-      if (ok) render();
+      changeStart(newDate);
       return;
     }
     closeSheet(el.editModal);
   });
+
+  async function changeStart(date, before = state.current.startISO) {
+    if (!(await commitGoal()) || !state.current) { if (state.current) { state.current.startISO = before; render(); } return; }
+    const startISO = date.toISOString();
+    const save = (iso) => saveChange(async () => {
+      // If the new start means the goal is already behind you, no "goal reached" alert is sent.
+      must(await updateProfile({ current_start: iso, goal_notified_for: passedMark(iso, state.current.targetHours) }));
+      state.current.startISO = iso;
+    });
+    if (await save(startISO)) {
+      snack(t('s_start_changed', { t: fmtTime(date) }), async () => { if (state.current && await save(before)) render(); });
+    } else if (state.current) state.current.startISO = before;
+    render();
+  }
 
   // Date + time fields: dd.mm.yyyy and 24-hour, each opening a small sheet (the phone's own
   // pickers follow its language and may show US dates or AM/PM).
@@ -665,6 +829,7 @@
     f.querySelector('.dt-date').textContent = fmtDate(f._date);
     f.querySelector('.dt-time').textContent = fmtTime(f._date);
   }
+  function pickDT(d) { setDT(pickField, d); pickField.dispatchEvent(new Event('dtpick')); }
   function getDT(f) {
     return f._date ? new Date(f._date.getTime()) : null;
   }
@@ -708,7 +873,7 @@
     if (!b || b.disabled) return;
     const d = new Date(pickField._date.getTime());
     d.setFullYear(calMonth.getFullYear(), calMonth.getMonth(), Number(b.dataset.day));
-    setDT(pickField, d);
+    pickDT(d);
     closeSheet(calModal);
   });
   $('calPrev').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
@@ -716,7 +881,7 @@
   $('calToday').addEventListener('click', () => {
     const d = new Date(pickField._date.getTime()), t = new Date();
     d.setFullYear(t.getFullYear(), t.getMonth(), t.getDate());
-    setDT(pickField, d);
+    pickDT(d);
     closeSheet(calModal);
   });
 
@@ -747,16 +912,16 @@
     const b = e.target.closest('button');
     if (!b) return;
     pickTime.setMinutes(Number(b.dataset.m));
-    setDT(pickField, pickTime);
+    pickDT(pickTime);
     closeSheet(timeModal);
   });
   $('timeNow').addEventListener('click', () => {
     const n = new Date();
     pickTime.setHours(n.getHours(), n.getMinutes());
-    setDT(pickField, pickTime);
+    pickDT(pickTime);
     closeSheet(timeModal);
   });
-  $('timeDone').addEventListener('click', () => { setDT(pickField, pickTime); closeSheet(timeModal); });
+  $('timeDone').addEventListener('click', () => { pickDT(pickTime); closeSheet(timeModal); });
 
   document.querySelectorAll('.dt-field').forEach(f => {
     f.querySelector('.dt-date').addEventListener('click', () => {
@@ -846,14 +1011,37 @@
   });
 
   // ---------- Rendering: timer ----------
-  function formatElapsed(ms) {
-    const totalSec = Math.max(0, Math.floor(ms / 1000));
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  // "16h 05m": whole minutes, rounded down, so it never shows the goal before it's reached.
+  function formatSpan(ms) {
+    const min = Math.max(0, Math.floor(ms / 60000));
+    return `${Math.floor(min / 60)}${t('h')} ${pad2(min % 60)}${t('m')}`;
   }
+  function dayWord(d) {
+    const a = new Date(d), b = new Date();
+    a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0);
+    const n = Math.round((a - b) / 86400000);
+    return n === 0 ? t('d_today') : n === 1 ? t('d_tomorrow') : n === -1 ? t('d_yesterday') : `${pad2(a.getDate())}.${pad2(a.getMonth() + 1)}`;
+  }
+
+  // The dial is the real day: midnight on top, noon at the bottom, one lap = 24 hours.
+  const R = 118;
+  const angleOf = (d) => { d = new Date(d); return (d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) * 15; };
+  const pointAt = (deg, r = R) => { const a = (deg - 90) * Math.PI / 180; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; };
+  function arcPath(from, len) {
+    len = Math.min(len, 359.9);
+    if (!(len > 0)) return '';
+    const p = (v) => v.map(n => n.toFixed(2)).join(' ');
+    return `M${p(pointAt(from))}A${R} ${R} 0 ${len > 180 ? 1 : 0} 1 ${p(pointAt(from + len))}`;
+  }
+  (function buildTicks() {
+    let out = '';
+    for (let h = 0; h < 24; h++) {
+      const a = pointAt(h * 15, 138), b = pointAt(h * 15, h % 6 ? 141 : 144);
+      out += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}"${h % 6 ? ' opacity="0.45"' : ''}/>`;
+      if (h % 6 === 0) { const c = pointAt(h * 15, 95); out += `<text x="${c[0]}" y="${c[1] + 5}">${h}</text>`; }
+    }
+    $('dialTicks').innerHTML = out;
+  })();
 
   function renderAll() {
     render();
@@ -862,71 +1050,124 @@
   }
 
   function render() {
-    if (state.current) {
-      el.mainActionBtn.textContent = t('end_fast');
-      el.mainActionBtn.classList.add('stop');
-      el.editStartBtn.classList.remove('hidden');
-      el.statusLabel.textContent = t('fasting');
-      el.targetPicker.classList.add('locked');
-      el.customTargetInput.disabled = true;
-      setPresetUI(state.current.targetHours);
-
-      const finishDate = new Date(new Date(state.current.startISO).getTime() + state.current.targetHours * 3600000);
-      el.finishTime.textContent = t('goal_at', { time: fmtTime(finishDate), day: t('weekdays_short')[finishDate.getDay()] });
-      el.finishTime.classList.remove('hidden');
-
-      startTick();
-    } else {
-      el.mainActionBtn.textContent = t('start_fast');
-      el.mainActionBtn.classList.remove('stop');
-      el.editStartBtn.classList.add('hidden');
-      el.statusLabel.textContent = t('not_fasting');
-      el.subLabel.textContent = t('tap_start');
-      el.elapsedTime.textContent = '00:00:00';
-      el.finishTime.classList.add('hidden');
-      el.finishTime.textContent = '';
-      el.ringProgress.style.stroke = RING_COLOR;
-      el.ringProgress.style.strokeDashoffset = RING_CIRC;
-      el.targetPicker.classList.remove('locked');
-      el.customTargetInput.disabled = false;
-      setPresetUI(selectedTargetHours);
-      stopTick();
-    }
-  }
-
-  function startTick() {
-    stopTick();
+    el.mainActionBtn.textContent = state.current ? t('end_fast') : t('start_fast');
+    el.editStartBtn.disabled = !state.current;
+    setPresetUI();
     tick();
-    tickInterval = setInterval(tick, 1000);
-  }
-  function stopTick() {
-    if (tickInterval) clearInterval(tickInterval);
-    tickInterval = null;
   }
 
+  let sawBelowGoal = false;   // the one-time pulse plays only when the goal is reached while you watch
   function tick() {
-    if (!state.current) return;
-    const start = new Date(state.current.startISO).getTime();
-    const elapsedMs = Date.now() - start;
-    const targetMs = state.current.targetHours * 3600 * 1000;
-    el.elapsedTime.textContent = formatElapsed(elapsedMs);
+    const now = Date.now(), cur = state.current;
+    const goalMs = goalNow() * 3600000;
+    const start = cur ? new Date(cur.startISO).getTime() : now;
+    const elapsed = now - start;
+    const reached = !!cur && elapsed >= goalMs;
+    syncChrome();
 
-    const frac = Math.min(1, elapsedMs / targetMs);
-    el.ringProgress.style.strokeDashoffset = RING_CIRC * (1 - frac);
+    // Past 24 hours the arc starts a second lap over a dimmed first one.
+    const hours = elapsed / 3600000, laps = cur ? Math.floor(hours / 24) : 0;
+    const from = angleOf(start);
+    el.dialLap.style.display = laps > 0 ? '' : 'none';
+    el.dialDone.setAttribute('d', cur ? arcPath(from, (hours - laps * 24) * 15) : '');
+    el.dialPlan.setAttribute('d', arcPath(from, (shownGoal - laps * 24) * 15));
+    const place = (n, deg) => { const c = pointAt(deg); n.setAttribute('transform', `translate(${c[0].toFixed(2)} ${c[1].toFixed(2)})`); };
+    el.dialNow.style.display = cur ? 'none' : '';
+    el.dialHandle.style.display = cur ? '' : 'none';
+    if (cur) {
+      place(el.dialHandle, from);
+      el.dialHandle.setAttribute('aria-valuenow', (from / 15).toFixed(2));
+      el.dialHandle.setAttribute('aria-valuetext', `${fmtTime(new Date(start))} ${dayWord(start)}`);
+    } else place(el.dialNow, from);
 
-    if (elapsedMs >= targetMs) {
-      el.ringProgress.style.stroke = RING_DONE_COLOR;
-      el.statusLabel.textContent = t('goal_reached');
-      el.subLabel.textContent = t('over', { t: formatElapsed(elapsedMs - targetMs) });
+    if (cur) {
+      el.statusLabel.textContent = reached ? t('goal_reached') : t('fasting');
+      el.elapsedTime.textContent = formatSpan(elapsed);
+      el.subLabel.textContent = reached ? t('over', { t: formatSpan(elapsed - goalMs) }) : t('left', { t: formatSpan(goalMs - elapsed + 59999) });
+      el.startLabel.textContent = t('start_on', { d: dayWord(start) });
     } else {
-      el.ringProgress.style.stroke = RING_COLOR;
-      el.statusLabel.textContent = t('fasting');
-      el.subLabel.textContent = t('left', { t: formatElapsed(targetMs - elapsedMs) });
+      const last = state.history.reduce((m, e) => Math.max(m, new Date(e.endISO).getTime()), 0);
+      const since = now - last;
+      el.statusLabel.textContent = !last || since >= 86400000 ? t('ready') : t('eating');
+      el.elapsedTime.textContent = !last ? formatHoursShort(goalNow()) : since >= 172800000 ? t('days', { n: Math.floor(since / 86400000) }) : formatSpan(since);
+      el.subLabel.textContent = last ? t('since_last') : t('your_goal');
+      el.startLabel.textContent = t('if_start_now');
     }
-  }
+    el.startTime.textContent = fmtTime(new Date(start));
+    el.goalLabel.textContent = t('goal_on', { d: dayWord(start + goalMs) });
+    el.goalTime.textContent = fmtTime(new Date(start + goalMs));
 
-  // ---------- History: one month at a time ----------
-  // The ‹ › arrows move the chart and the list together. Stats at the top are all-time.
+    if (reached && sawBelowGoal && !dragging) {
+      buzz([20, 60, 40]);
+      if (!reducedMotion() && el.dialSvg.animate) el.dialSvg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)' }, { transform: 'scale(1)' }], { duration: 650, easing: 'ease-out' });
+    }
+    if (!dragging) sawBelowGoal = !!cur && !reached;
+  }
+  setInterval(() => { if (!document.hidden && el.timerView.classList.contains('active')) tick(); }, 1000);
+
+  // Drag the white dot to correct when the fast started (5-minute steps, saved on release).
+  let dragging = false;
+  (function dragStart() {
+    const h = el.dialHandle;
+    let last = 0, raw = 0, before = null;
+    const degAt = (e) => {
+      const r = el.dialSvg.getBoundingClientRect();
+      return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI;
+    };
+    const STEP = 300000;
+    const move = (ms) => {
+      const now = Date.now();
+      const v = Math.max(now - 720 * 3600000 + STEP, Math.min(now - 60000, Math.round(ms / STEP) * STEP));
+      if (v === new Date(state.current.startISO).getTime()) return;
+      state.current.startISO = new Date(v).toISOString();
+      buzz(4);
+      tick();
+    };
+    h.addEventListener('pointerdown', (e) => {
+      if (!state.current || busy) return;
+      dragging = true;
+      before = state.current.startISO;
+      raw = new Date(before).getTime();
+      last = degAt(e);
+      h.classList.add('drag');
+      try { h.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    h.addEventListener('pointermove', (e) => {
+      if (!dragging || !state.current) return;
+      const a = degAt(e);
+      let d = a - last;
+      if (d > 180) d -= 360;
+      if (d < -180) d += 360;
+      last = a;
+      raw += d / 15 * 3600000;
+      if (Math.abs(raw - new Date(before).getTime()) >= STEP / 2 || state.current.startISO !== before) move(raw);
+    });
+    const end = (save) => {
+      if (!dragging) return;
+      dragging = false;
+      h.classList.remove('drag');
+      if (!state.current || state.current.startISO === before) return;
+      if (save) changeStart(new Date(state.current.startISO), before);
+      else { state.current.startISO = before; render(); }
+    };
+    h.addEventListener('pointerup', () => end(true));
+    h.addEventListener('pointercancel', () => end(false));
+    let keyTimer = null;
+    h.addEventListener('keydown', (e) => {
+      const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (!k || !state.current || busy) return;
+      e.preventDefault();
+      if (!keyTimer) before = state.current.startISO;
+      move(new Date(state.current.startISO).getTime() + k * STEP);
+      clearTimeout(keyTimer);
+      const b = before;
+      keyTimer = setTimeout(() => { keyTimer = null; if (state.current && state.current.startISO !== b) changeStart(new Date(state.current.startISO), b); }, 900);
+    });
+  })();
+
+  // ---------- History: the last 30 days, or one month at a time ----------
+  // The ‹ › arrows move the chart and the list together (30 days › this month › earlier months).
+  // Stats at the top are all-time.
   const durH = (e) => (new Date(e.endISO) - new Date(e.startISO)) / 3600000;
   const inMonth = (d, m) => d.getFullYear() === m.getFullYear() && d.getMonth() === m.getMonth();
 
@@ -939,72 +1180,83 @@
     return best;
   }
 
-  function ringAvatar(pct) {
-    if (pct >= 1) {
-      return '<span class="ring-avatar done" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
-    }
-    const C = 2 * Math.PI * 17;
-    const off = C * (1 - Math.max(0.02, pct));
-    return `<span class="ring-avatar" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="ra-track" cx="20" cy="20" r="17"/>` +
-      `<circle class="ra-fill" cx="20" cy="20" r="17" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>` +
-      `<span>${Math.floor(pct * 100)}%</span></span>`;
-  }
-
-  const timeOpts = { hour: '2-digit', minute: '2-digit', hour12: false };
   function formatRowDate(d) {
     return `${t('weekdays_short')[d.getDay()]} ${d.getDate()} ${t('months_short')[d.getMonth()]}`;
   }
 
+  function inPeriod(d) {
+    return currentChartMonth ? inMonth(d, currentChartMonth) : d >= daysAgo(29);
+  }
+  function daysAgo(n) {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n);
+  }
+  const periodName = () => (currentChartMonth ? `${t('months')[currentChartMonth.getMonth()]} ${currentChartMonth.getFullYear()}` : t('last30'));
+
+  // Where the fast sits in the day, on a 24-hour strip. The strip starts at the hour (0, 6, 12 or 18)
+  // that cuts the fewest fasts in two.
+  function stripOrigin(items) {
+    let best = 12, fewest = Infinity;
+    [12, 18, 0, 6].forEach(o => {
+      const cut = items.filter(e => {
+        const s = new Date(e.startISO);
+        return (s.getHours() + s.getMinutes() / 60 - o + 24) % 24 + Math.min(24, durH(e)) > 24;
+      }).length;
+      if (cut < fewest) { fewest = cut; best = o; }
+    });
+    return best;
+  }
+  function stripHTML(entry, usual, origin) {
+    const s = new Date(entry.startISO);
+    const pos = (h) => ((h % 24) + 24) % 24 / 24 * 100;
+    const from = pos(s.getHours() + s.getMinutes() / 60 - origin), len = Math.min(100, durH(entry) / 24 * 100);
+    let out = `<i style="left:${from}%;width:${Math.min(len, 100 - from)}%"></i>`;
+    if (from + len > 100) out += `<i style="left:0;width:${from + len - 100}%"></i>`;
+    if (entry.targetHours !== usual) out += `<u style="left:${pos(s.getHours() + s.getMinutes() / 60 - origin + entry.targetHours)}%"></u>`;
+    return out;
+  }
+
   function renderHistory() {
     renderStats();
-    const month = currentChartMonth;
-    const items = state.history.filter(e => inMonth(new Date(e.startISO), month));
+    const items = state.history.filter(e => inPeriod(new Date(e.startISO)));
     const usual = usualGoal();
-    const monthName = `${t('months')[month.getMonth()]} ${month.getFullYear()}`;
-
     if (items.length) {
-      const avg = items.reduce((t, e) => t + durH(e), 0) / items.length;
+      const avg = items.reduce((sum, e) => sum + durH(e), 0) / items.length;
       el.monthMeta.textContent = t('month_meta', { n: items.length, avg: formatHoursShort(avg) });
     } else {
       el.monthMeta.textContent = t('no_fasts');
     }
-    el.listTitle.textContent = t('months')[month.getMonth()];
-    el.historyEmptyTitle.textContent = t('no_fasts_in', { month: monthName });
+    el.listTitle.textContent = currentChartMonth ? t('months')[currentChartMonth.getMonth()] : t('fasts');
+    el.historyEmptyTitle.textContent = currentChartMonth ? t('no_fasts_in', { month: periodName() }) : t('no_fasts_30');
     el.historyEmpty.classList.toggle('hidden', items.length > 0);
+    $('stripHours').classList.toggle('hidden', items.length === 0);
+    const origin = stripOrigin(items);
+    $('stripHours').querySelectorAll(':scope > div > span').forEach((n, i) => { n.textContent = (origin + i * 6) % 24; });
 
     el.historyList.innerHTML = '';
     items.forEach((entry) => {
       const start = new Date(entry.startISO);
-      const end = new Date(entry.endISO);
       const hours = durH(entry);
-      const pct = hours / entry.targetHours;
-      const hit = pct >= 1;
-      const goalNote = entry.targetHours !== usual ? t('goal_note', { t: formatHoursShort(entry.targetHours) }) : '';
+      const hit = hours >= entry.targetHours;
       const li = document.createElement('li');
-      li.className = 'row row-btn';
+      li.className = 'strip strip-row' + (hit ? ' hit' : '');
       li.dataset.id = entry.id;
       li.tabIndex = 0;
       li.setAttribute('role', 'button');
       li.setAttribute('aria-label',
         t('row_aria', { date: formatRowDate(start), t: formatHoursShort(hours), goal: formatHoursShort(entry.targetHours), hit }));
-      li.innerHTML = `
-        ${ringAvatar(pct)}
-        <span class="row-text">
-          <span class="row-title">${formatRowDate(start)}</span>
-          <span class="row-sub">${fmtTime(start)} → ${fmtTime(end)}${goalNote}</span>
-        </span>
-        <span class="row-right"><span class="row-value ${hit ? 'v-hit' : 'v-under'}">${formatHoursShort(hours)}</span></span>
-      `;
+      li.innerHTML = `<span>${t('weekdays_short')[start.getDay()]} ${pad2(start.getDate())}.${pad2(start.getMonth() + 1)}</span>` +
+        `<div class="strip-bar">${stripHTML(entry, usual, origin)}</div><b>${formatHoursShort(hours)}</b>`;
       el.historyList.appendChild(li);
     });
   }
 
   el.historyList.addEventListener('click', (e) => {
-    const row = e.target.closest('.row');
+    const row = e.target.closest('.strip-row');
     if (row) openFastEditModal(Number(row.dataset.id));
   });
   el.historyList.addEventListener('keydown', (e) => {
-    const row = e.target.closest('.row');
+    const row = e.target.closest('.strip-row');
     if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFastEditModal(Number(row.dataset.id)); }
   });
 
@@ -1062,19 +1314,15 @@
   }
 
   // ---------- Chart ----------
-  function isSameMonth(a, b) {
-    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
-  }
-
-  // One slot per day of the month; a day holds the fast that started on it (the longest, if more than one).
-  function buildMonthBuckets(monthDate) {
-    const year = monthDate.getFullYear(), month = monthDate.getMonth();
-    const days = new Date(year, month + 1, 0).getDate();
-    const buckets = Array.from({ length: days }, (_, i) => ({ date: new Date(year, month, i + 1), fast: null, count: 0 }));
+  // One slot per day; a day holds the fast that started on it (the longest, if more than one).
+  function buildBuckets() {
+    const m = currentChartMonth;
+    const days = m ? new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate() : 30;
+    const buckets = Array.from({ length: days }, (_, i) => ({ date: m ? new Date(m.getFullYear(), m.getMonth(), i + 1) : daysAgo(29 - i), fast: null, count: 0 }));
+    const at = new Map(buckets.map(b => [b.date.toDateString(), b]));
     state.history.forEach(e => {
-      const d = new Date(e.startISO);
-      if (!inMonth(d, monthDate)) return;
-      const b = buckets[d.getDate() - 1];
+      const b = at.get(new Date(e.startISO).toDateString());
+      if (!b) return;
       b.count++;
       if (!b.fast || durH(e) > durH(b.fast)) b.fast = e;
     });
@@ -1088,9 +1336,15 @@
   }
 
   function goToMonth(delta) {
-    const next = new Date(currentChartMonth.getFullYear(), currentChartMonth.getMonth() + delta, 1);
-    if (next > new Date() || next < firstMonth()) return;
-    currentChartMonth = next;
+    const now = new Date(), thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    if (!currentChartMonth) {
+      if (delta > 0) return;
+      currentChartMonth = thisMonth;
+    } else {
+      const next = new Date(currentChartMonth.getFullYear(), currentChartMonth.getMonth() + delta, 1);
+      if (next < firstMonth()) return;
+      currentChartMonth = next > thisMonth ? null : next;
+    }
     renderChart();
     renderHistory();
   }
@@ -1161,7 +1415,7 @@
     const i = idxAt(clientX);
     if (i < 0 || i === chartSel) return;
     showDayInfo(i);
-    if (chartBuckets[i].fast && navigator.vibrate) { try { navigator.vibrate(6); } catch (e) {} }
+    if (chartBuckets[i].fast) buzz(6);
   }
   let scrubbing = false;
   el.chartBars.addEventListener('pointerdown', (e) => {
@@ -1191,7 +1445,7 @@
   });
 
   function renderChart() {
-    const buckets = buildMonthBuckets(currentChartMonth);
+    const buckets = buildBuckets();
     chartBuckets = buckets;
     const usual = usualGoal();
 
@@ -1201,9 +1455,9 @@
     chartMax = Math.max(24, Math.ceil(longest / 12) * 12);
     const y = (h) => Math.max(0, Math.min(100, (h / chartMax) * 100));
 
-    el.chartMonthLabel.textContent = `${t('months')[currentChartMonth.getMonth()]} ${currentChartMonth.getFullYear()}`;
-    el.chartNextMonthBtn.disabled = isSameMonth(currentChartMonth, new Date());
-    el.chartPrevMonthBtn.disabled = currentChartMonth <= firstMonth();
+    el.chartMonthLabel.textContent = periodName();
+    el.chartNextMonthBtn.disabled = !currentChartMonth;
+    el.chartPrevMonthBtn.disabled = !!currentChartMonth && currentChartMonth <= firstMonth();
     el.legendGoal.textContent = t('legend_goal', { t: formatHoursShort(usual) });
     const otherGoal = buckets.some(b => b.fast && b.fast.targetHours !== usual);
     $('legendOther').classList.toggle('hidden', !otherGoal);
@@ -1226,6 +1480,7 @@
         const bar = document.createElement('div');
         bar.className = 'chart-bar ' + (h >= b.fast.targetHours ? 'hit-goal' : 'under-goal');
         bar.style.height = `${y(h)}%`;
+        bar.style.animationDelay = `${idx * 12}ms`;
         col.appendChild(bar);
         if (b.fast.targetHours !== usual) {
           const tick = document.createElement('div');
@@ -1478,6 +1733,7 @@
   // ---------- Login ----------
   function showLogin(msg) {
     el.loginScreen.classList.remove('hidden');
+    syncChrome();
     sayLogin(msg || '');
   }
   function sayLogin(text, ok) {
@@ -1523,6 +1779,7 @@
       el.inviteCodeInput.value = '';
       el.registerBtn.textContent = t('have_invite');
       el.loginScreen.classList.add('hidden');
+      syncChrome();
       el.loginPassword.value = '';
     } catch (e) {
       sayLogin(t('unreachable'));
@@ -1640,7 +1897,6 @@
   applyStaticText();
   $('appVersion').textContent = APP_VERSION;
   applyTheme();
-  setPresetUI(selectedTargetHours);
   render();
   startAccount();
 

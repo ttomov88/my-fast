@@ -16,19 +16,27 @@
       tab_home: 'Home', tab_history: 'History', tab_settings: 'Settings', history: 'History', settings: 'Settings',
 
       // home
-      not_fasting: 'Not fasting', fasting: 'Fasting', goal_reached: 'Goal reached 🎉',
-      tap_start: 'Tap Start Fast to begin', left: p => `${p.t} left`, over: p => `+${p.t} over`,
-      goal_at: p => `Goal at ${p.time} ${p.day}`, edit_start: 'Edit start',
-      goal: 'Goal', custom: 'Custom', hours: 'hours', start_fast: 'Start Fast', end_fast: 'End Fast',
+      fasting: 'Fasting', goal_reached: 'Goal reached',
+      left: p => `${p.t} left`, over: p => `+${p.t}`,
+
+      goal: 'Goal', custom: 'Custom', start_fast: 'Start Fast', end_fast: 'End Fast',
+
+      // dial
+      eating: 'Eating', since_last: 'since your last fast', ready: 'Ready to fast', your_goal: 'your goal', days: p => `${p.n} ${pl(p.n, 'day', 'days')}`,
+      if_start_now: 'If you start now', start_on: p => `Started ${p.d}`, goal_on: p => `Goal ${p.d}`, d_today: 'today', d_tomorrow: 'tomorrow', d_yesterday: 'yesterday',
+      split: p => `${p.f} fasting, ${p.e} eating`, omad: 'One meal a day', less: 'Less', more: 'More', drag_start: 'Start of the fast: drag to change',
+      undo: 'Undo', s_started: 'Fast started', s_saved: p => `Saved a ${p.t} fast`, s_start_changed: p => `Start changed to ${p.t}`,
+      ago15: '15 min ago', ago30: '30 min ago', ago60: '1 hour ago', exact_time: 'Exact time', save_fast: 'Save fast', end_total: p => `${p.t} in total`,
+      last30: 'Last 30 days', no_fasts_30: 'No fasts in the last 30 days',
 
       // history
-      all_time: 'All time', average: 'Average', fasts: 'Fasts', longest: 'Longest',
+      average: 'Average', fasts: 'Fasts', longest: 'Longest',
       month_meta: p => `${p.n} ${pl(p.n, 'fast', 'fasts')} · avg ${p.avg}`, no_fasts: 'No fasts',
       chart_hint: 'Touch the chart and slide your finger to see each day', day_none: 'No fast', pct_of: p => `${p.p}% of ${p.t}`, goal_of: p => `goal ${p.t}`,
       more_fasts: p => `+${p.n} more`, legend_other: 'Other goal',
       legend_hit: 'Goal met', legend_under: 'Under goal', legend_goal: p => `Goal ${p.t}`,
       add: '+ Add', no_fasts_in: p => `No fasts in ${p.month}`, use_arrows: 'Use the arrows to see other months.',
-      goal_note: p => ` · goal ${p.t}`, chart_aria: 'Hours fasted per day',
+      chart_aria: 'Hours fasted per day',
       row_aria: p => `${p.date}, ${p.t} of ${p.goal} goal${p.hit ? ', goal met' : ''}. Edit`,
       prev_month: 'Previous month', next_month: 'Next month',
 
@@ -67,7 +75,7 @@
 
       // sheets and buttons
       cancel: 'Cancel', save: 'Save', ok: 'OK', delete: 'Delete', clear: 'Clear', resume: 'Resume', reset: 'Reset',
-      edit_start_title: 'Edit start time', started_at: 'Started at', end_fast_title: 'End fast', finished_at: 'Finished at', end_btn: 'End Fast',
+      edit_start_title: 'Edit start time', started_at: 'Started at', end_fast_title: 'When did you finish?', 
       edit_fast: 'Edit fast', add_fast: 'Add fast', start: 'Start', end: 'End', goal_hours: 'Goal (hours)', delete_fast: 'Delete this fast',
       today: 'Today', hour: 'Hour', minute: 'Minute', now: 'Now', done: 'Done',
       new_password_label: 'New password (at least 8 characters)',
@@ -119,18 +127,25 @@
 
       tab_home: 'Начало', tab_history: 'История', tab_settings: 'Настройки', history: 'История', settings: 'Настройки',
 
-      not_fasting: 'Без фаст', fasting: 'Фаст', goal_reached: 'Целта е постигната 🎉',
-      tap_start: 'Натиснете „Започни фаст“', left: p => `остават ${p.t}`, over: p => `+${p.t} над целта`,
-      goal_at: p => `Цел в ${p.time} ${p.day}`, edit_start: 'Промени началото',
-      goal: 'Цел', custom: 'Друга', hours: 'часа', start_fast: 'Започни фаст', end_fast: 'Приключи фаста',
+      fasting: 'Фаст', goal_reached: 'Целта е постигната',
+      left: p => `остават ${p.t}`, over: p => `+${p.t}`,
 
-      all_time: 'Общо', average: 'Средно', fasts: 'Фастове', longest: 'Най-дълъг',
+      goal: 'Цел', custom: 'Друга', start_fast: 'Започни фаст', end_fast: 'Приключи фаста',
+
+      eating: 'Хранене', since_last: 'от последния фаст', ready: 'Готови за фаст', your_goal: 'е целта ви', days: p => `${p.n} ${pl(p.n, 'ден', 'дни')}`,
+      if_start_now: 'Ако започнете сега', start_on: p => `Начало, ${p.d}`, goal_on: p => `Цел, ${p.d}`, d_today: 'днес', d_tomorrow: 'утре', d_yesterday: 'вчера',
+      split: p => `${p.f} фаст, ${p.e} хранене`, omad: 'Едно хранене на ден', less: 'По-малко', more: 'Повече', drag_start: 'Начало на фаста: плъзнете, за да го промените',
+      undo: 'Отмени', s_started: 'Фастът започна', s_saved: p => `Записан фаст от ${p.t}`, s_start_changed: p => `Началото е сменено на ${p.t}`,
+      ago15: 'Преди 15 мин', ago30: 'Преди 30 мин', ago60: 'Преди 1 час', exact_time: 'Точен час', save_fast: 'Запази фаста', end_total: p => `Общо ${p.t}`,
+      last30: 'Последните 30 дни', no_fasts_30: 'Няма фастове през последните 30 дни',
+
+      average: 'Средно', fasts: 'Фастове', longest: 'Най-дълъг',
       month_meta: p => `${p.n} ${pl(p.n, 'фаст', 'фаста')} · средно ${p.avg}`, no_fasts: 'Няма фастове',
       chart_hint: 'Докоснете графиката и плъзнете пръст, за да видите всеки ден', day_none: 'Без фаст', pct_of: p => `${p.p}% от ${p.t}`, goal_of: p => `цел ${p.t}`,
       more_fasts: p => `+${p.n} още`, legend_other: 'Друга цел',
       legend_hit: 'Постигната цел', legend_under: 'Под целта', legend_goal: p => `Цел ${p.t}`,
       add: '+ Добави', no_fasts_in: p => `Няма фастове през ${p.month}`, use_arrows: 'Използвайте стрелките за другите месеци.',
-      goal_note: p => ` · цел ${p.t}`, chart_aria: 'Часове фаст на ден',
+      chart_aria: 'Часове фаст на ден',
       row_aria: p => `${p.date}, ${p.t} от цел ${p.goal}${p.hit ? ', целта е постигната' : ''}. Промяна`,
       prev_month: 'Предишен месец', next_month: 'Следващ месец',
 
@@ -166,7 +181,7 @@
       forgot_title: 'Забравена парола', forgot_text: p => `Приложението не изпраща имейли. Помолете Тома (${p.admin}) за временна парола и после я сменете от Настройки.`,
 
       cancel: 'Отказ', save: 'Запази', ok: 'OK', delete: 'Изтрий', clear: 'Изтрий', resume: 'Продължи', reset: 'Създай',
-      edit_start_title: 'Промяна на началото', started_at: 'Начало', end_fast_title: 'Край на фаста', finished_at: 'Край', end_btn: 'Приключи',
+      edit_start_title: 'Промяна на началото', started_at: 'Начало', end_fast_title: 'Кога приключихте?', 
       edit_fast: 'Промяна на фаст', add_fast: 'Нов фаст', start: 'Начало', end: 'Край', goal_hours: 'Цел (часове)', delete_fast: 'Изтрий този фаст',
       today: 'Днес', hour: 'Час', minute: 'Минути', now: 'Сега', done: 'Готово',
       new_password_label: 'Нова парола (поне 8 знака)',

@@ -1,14 +1,14 @@
 // My Fast service worker.
 // App code (page, app.js, style.css) is network-first so updates show up right away; icons, the
 // manifest and the Supabase library are cache-first. Bump CACHE_NAME when those change.
-const CACHE_NAME = 'my-fast-v10';
-const CORE = ['./', './index.html', './style.css?v=10', './i18n.js?v=10', './app.js?v=10', './supabase.js', './manifest.json'];
+const CACHE_NAME = 'my-fast-v11';
+const CORE = ['./', './index.html', './style.css?v=11', './i18n.js?v=11', './app.js?v=11', './supabase.js', './manifest.json'];
 const OPTIONAL = [
-  './icons/icon-192-v3.png',
-  './icons/icon-512-v3.png',
-  './icons/icon-maskable-192-v3.png',
-  './icons/icon-maskable-512-v3.png',
-  './icons/badge-96-v3.png',
+  './icons/icon-192-v4.png',
+  './icons/icon-512-v4.png',
+  './icons/icon-maskable-192-v4.png',
+  './icons/icon-maskable-512-v4.png',
+  './icons/badge-96-v4.png',
   './fonts/inter-latin-wght-normal.woff2',
   './fonts/inter-cyrillic-wght-normal.woff2',
 ];
@@ -82,8 +82,8 @@ self.addEventListener('push', (event) => {
   try { msg = event.data ? event.data.json() : {}; } catch (e) { msg = { body: event.data ? event.data.text() : '' }; }
   event.waitUntil(self.registration.showNotification(msg.title || 'My Fast', {
     body: msg.body || '',
-    icon: 'icons/icon-192-v3.png',
-    badge: 'icons/badge-96-v3.png',
+    icon: 'icons/icon-192-v4.png',
+    badge: 'icons/badge-96-v4.png',
     tag: msg.tag || 'my-fast',
     renotify: true,
   }));
