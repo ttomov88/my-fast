@@ -15,7 +15,7 @@
       tab_home: 'Home', tab_history: 'History', tab_settings: 'Settings', history: 'History', settings: 'Settings',
 
       // home
-      fasting: 'Fasting', goal_reached: 'Goal reached',
+      of_goal: p => `${p.p}% of goal`, goal_reached: 'Goal reached',
       left: p => `${p.t} left`, over: p => `+${p.t}`,
 
       goal: 'Goal', custom: 'Custom', start_fast: 'Start Fast', end_fast: 'End Fast',
@@ -23,7 +23,7 @@
       // dial
       eating: 'Eating', since_last: 'since your last fast', ready: 'Ready to fast', your_goal: 'your goal', days: p => `${p.n} ${pl(p.n, 'day', 'days')}`,
       if_start_now: 'If you start now', start_on: p => `Started ${p.d}`, goal_on: p => `Goal ${p.d}`, d_today: 'today', d_tomorrow: 'tomorrow', d_yesterday: 'yesterday',
-      split: p => `${p.f} fasting, ${p.e} eating`, omad: 'One meal a day', less: 'Less', more: 'More', drag_start: 'Start of the fast: drag to change',
+      split: p => `${p.f} fasting, ${p.e} eating`, omad: 'One meal a day', less: 'Less', more: 'More',
       undo: 'Undo', s_started: 'Fast started', s_saved: p => `Saved a ${p.t} fast`, s_start_changed: p => `Start changed to ${p.t}`,
       ago15: '15 min ago', ago30: '30 min ago', ago60: '1 hour ago', exact_time: 'Exact time', save_fast: 'Save fast', end_total: p => `${p.t} in total`,
       last30: 'Last 30 days', no_fasts_30: 'No fasts in the last 30 days',
@@ -125,14 +125,14 @@
 
       tab_home: 'Начало', tab_history: 'История', tab_settings: 'Настройки', history: 'История', settings: 'Настройки',
 
-      fasting: 'Фаст', goal_reached: 'Целта е постигната',
+      of_goal: p => `${p.p}% от целта`, goal_reached: 'Целта е постигната',
       left: p => `остават ${p.t}`, over: p => `+${p.t}`,
 
       goal: 'Цел', custom: 'Друга', start_fast: 'Започни фаст', end_fast: 'Приключи фаста',
 
       eating: 'Хранене', since_last: 'от последния фаст', ready: 'Готови за фаст', your_goal: 'е целта ви', days: p => `${p.n} ${pl(p.n, 'ден', 'дни')}`,
       if_start_now: 'Ако започнете сега', start_on: p => `Начало, ${p.d}`, goal_on: p => `Цел, ${p.d}`, d_today: 'днес', d_tomorrow: 'утре', d_yesterday: 'вчера',
-      split: p => `${p.f} фаст, ${p.e} хранене`, omad: 'Едно хранене на ден', less: 'По-малко', more: 'Повече', drag_start: 'Начало на фаста: плъзнете, за да го промените',
+      split: p => `${p.f} фаст, ${p.e} хранене`, omad: 'Едно хранене на ден', less: 'По-малко', more: 'Повече',
       undo: 'Отмени', s_started: 'Фастът започна', s_saved: p => `Записан фаст от ${p.t}`, s_start_changed: p => `Началото е сменено на ${p.t}`,
       ago15: 'Преди 15 мин', ago30: 'Преди 30 мин', ago60: 'Преди 1 час', exact_time: 'Точен час', save_fast: 'Запази фаста', end_total: p => `Общо ${p.t}`,
       last30: 'Последните 30 дни', no_fasts_30: 'Няма фастове през последните 30 дни',

@@ -15,7 +15,7 @@
 
   const PRESET_HOURS = [16, 18, 20, 24];
   // Shown at the bottom of Settings. Bump with every release (same number as CACHE_NAME in service-worker.js).
-  const APP_VERSION = 'v15.02.01.2027';
+  const APP_VERSION = 'v16.02.01.2027';
   const DEFAULT_REMINDER = '20:00';
 
   const I = window.MF_I18N;
@@ -73,7 +73,7 @@
     tabs: document.querySelectorAll('.tab'),
     statusLabel: $('statusLabel'), elapsedTime: $('elapsedTime'), subLabel: $('subLabel'),
     startLabel: $('startLabel'), startTime: $('startTime'), goalLabel: $('goalLabel'), goalTime: $('goalTime'), goalHint: $('goalHint'),
-    dialSvg: $('dialSvg'), dialLap: $('dialLap'), dialPlan: $('dialPlan'), dialDone: $('dialDone'), dialNow: $('dialNow'), dialHandle: $('dialHandle'),
+    dialSvg: $('dialSvg'), dialDone: $('dialDone'),
     targetPicker: $('targetPicker'), customTargetWrap: $('customTargetWrap'), customTargetValue: $('customTargetValue'),
     endQuick: $('endQuick'), endTotal: $('endTotal'),
     mainActionBtn: $('mainActionBtn'), editStartBtn: $('editStartBtn'),
@@ -320,7 +320,7 @@
     const before = changes;
     const [p, history] = await Promise.all([fetchProfile(), fetchAllFasts()]);
     // Something was changed on this phone while loading: what just arrived may be older. Ask again.
-    if (changes !== before || busy || goalPending !== null || dragging) { setTimeout(refresh, 2000); return; }
+    if (changes !== before || busy || goalPending !== null) { setTimeout(refresh, 2000); return; }
     state.current = p.current_start ? { startISO: new Date(p.current_start).toISOString(), targetHours: Number(p.current_target) } : null;
     state.lastTargetHours = Number(p.last_target) || 16;
     state.startReminder = p.start_reminder ? String(p.start_reminder).slice(0, 5) : null;
@@ -332,7 +332,7 @@
 
   let refreshing = false;
   async function refresh() {
-    if (refreshing || busy || goalPending || dragging || !state.userId) return;
+    if (refreshing || busy || goalPending || !state.userId) return;
     refreshing = true;
     try { await loadFromServer(); } catch (e) {} finally { refreshing = false; }
   }
@@ -1039,26 +1039,6 @@
     return n === 0 ? t('d_today') : n === 1 ? t('d_tomorrow') : n === -1 ? t('d_yesterday') : `${pad2(a.getDate())}.${pad2(a.getMonth() + 1)}`;
   }
 
-  // The dial is the real day: midnight on top, noon at the bottom, one lap = 24 hours.
-  const R = 118;
-  const angleOf = (d) => { d = new Date(d); return (d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600) * 15; };
-  const pointAt = (deg, r = R) => { const a = (deg - 90) * Math.PI / 180; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; };
-  function arcPath(from, len) {
-    len = Math.min(len, 359.9);
-    if (!(len > 0)) return '';
-    const p = (v) => v.map(n => n.toFixed(2)).join(' ');
-    return `M${p(pointAt(from))}A${R} ${R} 0 ${len > 180 ? 1 : 0} 1 ${p(pointAt(from + len))}`;
-  }
-  (function buildTicks() {
-    let out = '';
-    for (let h = 0; h < 24; h++) {
-      const a = pointAt(h * 15, 138), b = pointAt(h * 15, h % 6 ? 141 : 144);
-      out += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}"${h % 6 ? ' opacity="0.45"' : ''}/>`;
-      if (h % 6 === 0) { const c = pointAt(h * 15, 95); out += `<text x="${c[0]}" y="${c[1] + 5}">${h}</text>`; }
-    }
-    $('dialTicks').innerHTML = out;
-  })();
-
   function renderAll() {
     render();
     if (el.historyView.classList.contains('active')) { renderHistory(); renderChart(); }
@@ -1081,23 +1061,13 @@
     const reached = !!cur && elapsed >= goalMs;
     syncChrome();
 
-    // Past 24 hours the arc starts a second lap over a dimmed first one.
-    const hours = elapsed / 3600000, laps = cur ? Math.floor(hours / 24) : 0;
-    const from = angleOf(start);
-    el.dialLap.style.display = laps > 0 ? '' : 'none';
-    el.dialDone.setAttribute('d', cur ? arcPath(from, (hours - laps * 24) * 15) : '');
-    el.dialPlan.setAttribute('d', arcPath(from, (shownGoal - laps * 24) * 15));
-    const place = (n, deg) => { const c = pointAt(deg); n.setAttribute('transform', `translate(${c[0].toFixed(2)} ${c[1].toFixed(2)})`); };
-    el.dialNow.style.display = cur ? 'none' : '';
-    el.dialHandle.style.display = cur ? '' : 'none';
-    if (cur) {
-      place(el.dialHandle, from);
-      el.dialHandle.setAttribute('aria-valuenow', (from / 15).toFixed(2));
-      el.dialHandle.setAttribute('aria-valuetext', `${fmtTime(new Date(start))} ${dayWord(start)}`);
-    } else place(el.dialNow, from);
+    // The ring fills from the top, 0 to 100% of the goal, and closes when the goal is met.
+    const share = cur ? Math.min(1, elapsed / 3600000 / shownGoal) : 0;
+    el.dialDone.style.display = cur ? '' : 'none';
+    el.dialDone.setAttribute('stroke-dasharray', `${(share * 100).toFixed(3)} 200`);
 
     if (cur) {
-      el.statusLabel.textContent = reached ? t('goal_reached') : t('fasting');
+      el.statusLabel.textContent = reached ? t('goal_reached') : t('of_goal', { p: Math.floor(elapsed / goalMs * 100) });
       el.elapsedTime.textContent = formatSpan(elapsed);
       el.subLabel.textContent = reached ? t('over', { t: formatSpan(elapsed - goalMs) }) : t('left', { t: formatSpan(goalMs - elapsed + 59999) });
       el.startLabel.textContent = t('start_on', { d: dayWord(start) });
@@ -1113,73 +1083,13 @@
     el.goalLabel.textContent = t('goal_on', { d: dayWord(start + goalMs) });
     el.goalTime.textContent = fmtTime(new Date(start + goalMs));
 
-    if (reached && sawBelowGoal && !dragging) {
+    if (reached && sawBelowGoal) {
       buzz([20, 60, 40]);
       if (!reducedMotion() && el.dialSvg.animate) el.dialSvg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.045)' }, { transform: 'scale(1)' }], { duration: 650, easing: 'ease-out' });
     }
-    if (!dragging) sawBelowGoal = !!cur && !reached;
+    sawBelowGoal = !!cur && !reached;
   }
   setInterval(() => { if (!document.hidden && el.timerView.classList.contains('active')) tick(); }, 1000);
-
-  // Drag the white dot to correct when the fast started (5-minute steps, saved on release).
-  let dragging = false;
-  (function dragStart() {
-    const h = el.dialHandle;
-    let last = 0, raw = 0, before = null;
-    const degAt = (e) => {
-      const r = el.dialSvg.getBoundingClientRect();
-      return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI;
-    };
-    const STEP = 300000;
-    const move = (ms) => {
-      const now = Date.now();
-      const v = Math.max(now - 720 * 3600000 + STEP, Math.min(now - 60000, Math.round(ms / STEP) * STEP));
-      if (v === new Date(state.current.startISO).getTime()) return;
-      state.current.startISO = new Date(v).toISOString();
-      buzz(4);
-      tick();
-    };
-    h.addEventListener('pointerdown', (e) => {
-      if (!state.current || busy) return;
-      dragging = true;
-      before = state.current.startISO;
-      raw = new Date(before).getTime();
-      last = degAt(e);
-      h.classList.add('drag');
-      try { h.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    h.addEventListener('pointermove', (e) => {
-      if (!dragging || !state.current) return;
-      const a = degAt(e);
-      let d = a - last;
-      if (d > 180) d -= 360;
-      if (d < -180) d += 360;
-      last = a;
-      raw += d / 15 * 3600000;
-      if (Math.abs(raw - new Date(before).getTime()) >= STEP / 2 || state.current.startISO !== before) move(raw);
-    });
-    const end = (save) => {
-      if (!dragging) return;
-      dragging = false;
-      h.classList.remove('drag');
-      if (!state.current || state.current.startISO === before) return;
-      if (save) changeStart(new Date(state.current.startISO), before);
-      else { state.current.startISO = before; render(); }
-    };
-    h.addEventListener('pointerup', () => end(true));
-    h.addEventListener('pointercancel', () => end(false));
-    let keyTimer = null;
-    h.addEventListener('keydown', (e) => {
-      const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-      if (!k || !state.current || busy) return;
-      e.preventDefault();
-      if (!keyTimer) before = state.current.startISO;
-      move(new Date(state.current.startISO).getTime() + k * STEP);
-      clearTimeout(keyTimer);
-      const b = before;
-      keyTimer = setTimeout(() => { keyTimer = null; if (state.current && state.current.startISO !== b) changeStart(new Date(state.current.startISO), b); }, 900);
-    });
-  })();
 
   // ---------- History: the last 30 days, or one month at a time ----------
   // The ‹ › arrows move the chart and the list together (30 days › this month › earlier months).
@@ -1909,7 +1819,7 @@
   if ('serviceWorker' in navigator) {
     const hadWorker = !!navigator.serviceWorker.controller;
     let touched = false, updated = false;
-    const reloadIfFree = () => { if (updated && !busy && goalPending === null && !dragging && !sheetStack.length && el.loginScreen.classList.contains('hidden')) { updated = false; location.reload(); } };
+    const reloadIfFree = () => { if (updated && !busy && goalPending === null && !sheetStack.length && el.loginScreen.classList.contains('hidden')) { updated = false; location.reload(); } };
     document.addEventListener('pointerdown', () => { touched = true; }, { capture: true, once: true });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadWorker) return;

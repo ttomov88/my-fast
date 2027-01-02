@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="My Fast">
 
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -24,16 +24,9 @@
     <!-- HOME -->
     <section id="timerView" class="view active">
       <div class="dial">
-        <svg id="dialSvg" viewBox="0 0 300 300">
+        <svg id="dialSvg" viewBox="18 18 264 264">
           <circle class="d-base" cx="150" cy="150" r="118"></circle>
-          <g id="dialTicks" aria-hidden="true"></g>
-          <circle id="dialLap" class="d-lap" cx="150" cy="150" r="118"></circle>
-          <path id="dialPlan" class="d-plan"></path>
-          <path id="dialDone" class="d-done"></path>
-          <circle id="dialNow" class="d-now" r="7"></circle>
-          <g id="dialHandle" class="d-handle" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="24" aria-label="Start" data-i18n-aria="drag_start">
-            <circle r="28" fill="transparent"></circle><circle class="d-knob" r="15"></circle>
-          </g>
+          <circle id="dialDone" class="d-done" cx="150" cy="150" r="118" pathLength="100" transform="rotate(-90 150 150)"></circle>
         </svg>
         <div class="dial-mid">
           <span id="statusLabel" class="dial-sub"></span>
@@ -396,7 +389,7 @@
 </div>
 
 <script src="supabase.js"></script>
-<script src="i18n.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="i18n.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

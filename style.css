@@ -112,7 +112,7 @@ main {
 .tab[aria-current="page"] { color: var(--hf); }
 .tab[aria-current="page"] svg { background: color-mix(in srgb, var(--hf) 13%, transparent); }
 
-/* ---------- Home: a 24-hour dial; the screen's colour tells the state (eating / fasting) ---------- */
+/* ---------- Home: the ring fills from 0 to 100% of the goal ---------- */
 :root { --gold: #FFC35C; --spring: cubic-bezier(0.3, 1.35, 0.5, 1); }
 /* Home has the same background as the other screens, in both themes. The state shows in --arc,
    the fast itself on the dial. */
@@ -124,18 +124,9 @@ body { background: var(--hbg); transition: background 0.6s; }
 #timerView { min-height: calc(100vh - 110px); min-height: calc(100dvh - 96px - max(14px, env(safe-area-inset-top)) - env(safe-area-inset-bottom)); color: var(--hf); }
 .dial { position: relative; width: min(100%, 350px, 44vh); min-width: 250px; aspect-ratio: 1; margin: auto; container-type: inline-size; }
 .dial svg { width: 100%; height: 100%; overflow: visible; }
-.d-base, .d-lap, .d-plan, .d-done { fill: none; stroke-width: 22; stroke-linecap: round; }
+.d-base, .d-done { fill: none; stroke-width: 22; stroke-linecap: round; }
 .d-base { stroke: var(--hf); stroke-opacity: 0.1; }
-.d-lap { stroke: var(--arc); stroke-opacity: 0.45; }
-.d-plan { stroke: var(--hf); stroke-opacity: 0.24; }
 .d-done { stroke: var(--arc); transition: stroke 0.8s; }
-.d-now { fill: var(--hbg); stroke: var(--accent); stroke-width: 4; }
-.d-handle { cursor: grab; touch-action: none; outline: none; }
-.d-knob { fill: #FFFFFF; stroke: var(--arc); stroke-width: 4; transition: r 0.2s; }
-.d-handle.drag .d-knob { r: 19px; }
-.d-handle:focus-visible .d-knob { stroke: var(--hf); }
-#dialTicks path { stroke: var(--hs); stroke-width: 2; stroke-linecap: round; }
-#dialTicks text { fill: var(--hs); font-size: 14px; font-weight: 600; text-anchor: middle; }
 .dial-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; font-variant-numeric: tabular-nums; }
 .dial-mid b { font-size: 38px; font-size: 10.8cqw; line-height: 1.15; letter-spacing: -1.1px; white-space: nowrap; }
 .dial-sub { font-size: 15px; font-weight: 500; color: var(--hs); max-width: 56%; }
